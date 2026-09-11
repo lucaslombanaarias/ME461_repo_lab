@@ -261,7 +261,7 @@ void main(void)
     // 200MHz CPU Freq,                       Period (in uSeconds)
     ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 10000);
     ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 20000);
-    ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 250000);
+    ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 1000); //period of 1ms, sample frequency 1kHz
 
     // Enable CpuTimer Interrupt bit TIE
     //CpuTimer0Regs.TCR.all = 0x4000;
@@ -364,15 +364,14 @@ __interrupt void cpu_timer2_isr(void)
     GpioDataRegs.GPATOGGLE.bit.GPIO31 = 1;
 
     numTimer2calls++;
+    SetLEDRowsOnOff((int16_t)test_counter);
+
     if((ReadPushButtons() & 0x6) != 0x6){ // if pb2 and pb3 are pressed, dont increase counter
 	    test_counter++;
     }
-	if ((numTimer2calls % 1) == 0) {
+	if ((numTimer2calls % 100) == 0) {
 		UARTPrint = 1;
 	}
-    if((test_counter % 100) ==0){
-        SetLEDRowsOnOff((int16_t)test_counter);
-    }
     x4 = x3 + 2.0;
     x3 = x4 + 1.3;
     x1 = 9 * x2;
