@@ -364,12 +364,12 @@ __interrupt void cpu_timer2_isr(void)
     GpioDataRegs.GPATOGGLE.bit.GPIO31 = 1;
 
     numTimer2calls++;
-    SetLEDRowsOnOff((int16_t)test_counter);
 
     if((ReadPushButtons() & 0x6) != 0x6){ // if pb2 and pb3 are pressed, dont increase counter
 	    test_counter++;
     }
 	if ((numTimer2calls % 100) == 0) {
+        SetLEDRowsOnOff(test_counter);
 		UARTPrint = 1;
 	}
     x4 = x3 + 2.0;
