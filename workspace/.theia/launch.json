@@ -1,4 +1,23 @@
 {
     "version": "0.2.0",
-    "configurations": []
+    "configurations": [
+        {
+            "name": "lab 2",
+            "type": "ccs-debug",
+            "request": "launch",
+            "projectInfo": {
+                "name": "lab 2",
+                "resourceId": "/lab 2"
+            }
+        },
+        {
+            "name": "lab2_copy",
+            "type": "ccs-debug",
+            "request": "launch",
+            "projectInfo": {
+                "name": "lab2_copy",
+                "resourceId": "/lab2_copy"
+            }
+        }
+    ]
 }
