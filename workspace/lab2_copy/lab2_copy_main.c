@@ -365,10 +365,10 @@ __interrupt void cpu_timer2_isr(void)
 
     numTimer2calls++;
 
-    if((ReadPushButtons() & 0x6) != 0x6){ // if pb2 and pb3 are pressed, dont increase counter
-	    test_counter++;
-    }
+
 	if ((numTimer2calls % 100) == 0) {
+        if((ReadPushButtons() & 0x6) != 0x6) // if pb2 and pb3 are pressed, dont increase counter
+            test_counter++;
         SetLEDRowsOnOff(test_counter);
 		UARTPrint = 1;
 	}
