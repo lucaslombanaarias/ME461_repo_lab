@@ -41,8 +41,8 @@ uint32_t numSWIcalls = 0;
 extern uint32_t numRXA;
 uint16_t UARTPrint = 0;
 uint16_t LEDdisplaynum = 0;
-int16_t test_counter = 0;
-int16_t pb_state = 0;
+int16_t test_counter = 0; // Ex 1.4: used to test SetLEDRowsOnOff by counting in binary.
+int16_t pb_state = 0;     // Ex 1.5: holds ReadPushButtons()'s value so it can be displayed and printed.
 
 
 
@@ -257,9 +257,12 @@ void main(void)
     // 200MHz CPU Freq,                       Period (in uSeconds)
     ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 10000);
     ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 20000);
-    ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 250000); //0.25 seconds
+    // Ex 1.2: Timer 2 period = 250000 us = 0.25 s. The period register is 32-bit unsigned
+    // and counts at 200 MHz, so the max period is (2^32 - 1) / 200e6 = 21.47 s.
+    ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 250000);
 
     // Enable CpuTimer Interrupt bit TIE
+    // Ex 1.1: Timer 0 and 1 interrupts are disabled so only Timer 2's ISR runs.
     //CpuTimer0Regs.TCR.all = 0x4000;
     //CpuTimer1Regs.TCR.all = 0x4000;
     CpuTimer2Regs.TCR.all = 0x4000;
@@ -291,6 +294,8 @@ void main(void)
     // IDLE loop. Just sit and loop forever (optional):
     while(1)
     {
+        // Ex 1.3: The ISR sets UARTPrint = 1 to request a print. main prints here and clears it
+        // so each request prints once. Printing is slow, so it stays out of the ISR.
         if (UARTPrint == 1 ) {
 			serial_printf(&SerialA,"Num Timer2:%ld Num SerialRX: %ld pb_state: %d\r\n",numTimer2calls,numRXA, pb_state);
             UARTPrint = 0;
@@ -354,6 +359,9 @@ __interrupt void cpu_timer1_isr(void)
 }
 
 // cpu_timer2_isr CPU Timer2 ISR
+// Ex 1.5: Every 0.25 s, read the push buttons into pb_state and show that value on
+// the LED rows.
+// Ex 1.3: numTimer2calls % 1 is always 0, so a print is requested every call.
 __interrupt void cpu_timer2_isr(void)
 {
 	// Blink LaunchPad Blue LED
@@ -369,6 +377,10 @@ __interrupt void cpu_timer2_isr(void)
 	}
 }
 
+// Ex 1.4a: Sets the five LED rows from the 5 lowest bits of rows. Each if ANDs rows
+// with one bit mask (0x1, 0x2, 0x4, 0x8, 0x10). If the bit is set, that row's three LEDs
+// turn on with GP?SET; otherwise they turn off with GP?CLEAR. Higher bits are ignored,
+// so values above 31 wrap around (32 displays the same as 0).
 void SetLEDRowsOnOff(int16_t rows){
     //row 1
     if ((rows & 0x1) == 0x1) {
@@ -439,6 +451,9 @@ void SetLEDRowsOnOff(int16_t rows){
     }
 }
 
+// Ex 1.4b: Returns the four button states in bits 0-3. The pins have pull-ups, so a
+// pressed button reads 0. Each pressed button ORs its bit (0x1, 0x2, 0x4, 0x8) into pb,
+// so several buttons can show as pressed at once.
 int16_t ReadPushButtons(void){
     int16_t pb = 0;
     //pb1

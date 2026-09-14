@@ -20,6 +20,7 @@
 #include "dsp.h"
 #include "fpu32/fpu_rfft.h"
 
+// Ex 3: Nonsense variables used only to practice breakpoints and the watch window.
 float x1 = 6.0;
 float x2 = 2.3;
 float x3 = 7.3;
@@ -46,6 +47,8 @@ uint32_t numSWIcalls = 0;
 extern uint32_t numRXA;
 uint16_t UARTPrint = 0;
 uint16_t LEDdisplaynum = 0;
+// Ex 2: 32-bit counter shown on the LED rows (only its lowest 5 bits are displayed).
+// pb_state is left over from Exercise 1 and is not used here.
 int32_t test_counter = 0;
 int16_t pb_state = 0;
 
@@ -261,9 +264,10 @@ void main(void)
     // 200MHz CPU Freq,                       Period (in uSeconds)
     ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 10000);
     ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 20000);
-    ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 1000); //period of 1ms, sample frequency 1kHz
+    ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 1000); // Ex 4: Timer 2 period changed from 0.25 s (Ex 2) to 1000 us = 1 ms (1 kHz).
 
     // Enable CpuTimer Interrupt bit TIE
+    // Ex 2.1: Timer 0 and 1 interrupts are disabled so only Timer 2's ISR runs.
     //CpuTimer0Regs.TCR.all = 0x4000;
     //CpuTimer1Regs.TCR.all = 0x4000;
     CpuTimer2Regs.TCR.all = 0x4000;
@@ -358,6 +362,9 @@ __interrupt void cpu_timer1_isr(void)
 }
 
 // cpu_timer2_isr CPU Timer2 ISR
+// Ex 4: This ISR runs every 1 ms. numTimer2calls % 100 == 0 is true once every 100
+// calls, so the LED update and printing only happen every 100 ms. Doing them every
+// 1 ms would blur the LEDs and flood Tera Term.
 __interrupt void cpu_timer2_isr(void)
 {
 	// Blink LaunchPad Blue LED
@@ -367,17 +374,22 @@ __interrupt void cpu_timer2_isr(void)
 
 
 	if ((numTimer2calls % 100) == 0) {
-        if((ReadPushButtons() & 0x6) != 0x6) // if pb2 and pb3 are pressed, dont increase counter
+        // Ex 2: ReadPushButtons() & 0x6 keeps only the PB2 (0x2) and PB3 (0x4) bits.
+        // If both are pressed the result is 0x6 and the count stops; otherwise it counts.
+        // The count is then displayed on the LED rows.
+        if((ReadPushButtons() & 0x6) != 0x6)
             test_counter++;
         SetLEDRowsOnOff(test_counter);
 		UARTPrint = 1;
 	}
+    // Ex 3: Nonsense math for practicing breakpoints and single stepping.
     x4 = x3 + 2.0;
     x3 = x4 + 1.3;
     x1 = 9 * x2;
     x2 = 34 * x3;
 }
 
+// Copied unchanged from Exercise 1.
 void SetLEDRowsOnOff(int16_t rows){
     //row 1
     if ((rows & 0x1) == 0x1) {
@@ -448,6 +460,7 @@ void SetLEDRowsOnOff(int16_t rows){
     }
 }
 
+// Copied unchanged from Exercise 1.
 int16_t ReadPushButtons(void){
     int16_t pb = 0;
     //pb1
