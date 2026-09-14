@@ -1,9 +1,8 @@
+// AUTHORS: Lucas Lombana Arias (lucas16), Simi Kama (smridhi3)
 //#############################################################################
 // FILE:   lab2_main.c
 //
 // TITLE:  ME 461 Lab 2, Exercise 1: CPU Timer 2, UART printing, LED rows and push buttons
-//
-// NAME:   Lucas Lombana Arias
 //
 // This project covers Exercise 1. CPU Timer 2 runs every 0.25 s. Its interrupt reads the
 // four push buttons with ReadPushButtons() and shows the result on the five LED rows with

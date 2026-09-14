@@ -1,9 +1,8 @@
+// AUTHORS: Lucas Lombana Arias (lucas16), Simi Kama (smridhi3)
 //#############################################################################
 // FILE:   lab2_copy_main.c
 //
 // TITLE:  ME 461 Lab 2, Exercises 2, 3 and 4: binary LED counter, breakpoints, 1 ms timer
-//
-// NAME:   Lucas Lombana Arias
 //
 // This project is a new import of LABstarter. It builds up in steps, all in this one file:
 //  - Ex 2: CPU Timer 2 counts a global int32_t and shows its lowest 5 bits on the LED rows.
