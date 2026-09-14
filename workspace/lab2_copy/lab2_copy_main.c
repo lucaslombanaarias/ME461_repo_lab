@@ -1,7 +1,18 @@
 //#############################################################################
-// FILE:   LABstarter_main.c
+// FILE:   lab2_copy_main.c
 //
-// TITLE:  Lab Starter
+// TITLE:  ME 461 Lab 2, Exercises 2, 3 and 4: binary LED counter, breakpoints, 1 ms timer
+//
+// NAME:   Lucas Lombana Arias
+//
+// This project is a new import of LABstarter. It builds up in steps, all in this one file:
+//  - Ex 2: CPU Timer 2 counts a global int32_t and shows its lowest 5 bits on the LED rows.
+//    The count pauses while push buttons 2 and 3 are both held.
+//  - Ex 3: nonsense float math added to the Timer 2 ISR to practice breakpoints and the
+//    Watch/Expressions window.
+//  - Ex 4: Timer 2 sped up to 1 ms, with the slow work (LEDs, printing) done every 100th call.
+// The worker functions SetLEDRowsOnOff() and ReadPushButtons() are copied unchanged from
+// Exercise 1 (lab2_main.c).
 //#############################################################################
 
 // Included Files
@@ -20,7 +31,10 @@
 #include "dsp.h"
 #include "fpu32/fpu_rfft.h"
 
-// Ex 3: Nonsense variables used only to practice breakpoints and the watch window.
+// Ex 3: Nonsense variables used only to practice debugging. With the code loaded, we set a
+// breakpoint on the x4 = x3 + 2.0 line in cpu_timer2_isr by double-clicking the left margin.
+// When the program halted there, we single-stepped with F5 and watched x1-x4 and test_counter
+// change in the Expressions (Watch) window, including with Continuous Refresh while running.
 float x1 = 6.0;
 float x2 = 2.3;
 float x3 = 7.3;
@@ -299,6 +313,7 @@ void main(void)
     // IDLE loop. Just sit and loop forever (optional):
     while(1)
     {
+        // Ex 2: test_counter was added to the print. It is an int32_t, so it uses %ld.
         if (UARTPrint == 1 ) {
 			serial_printf(&SerialA,"Num Timer2:%ld Num SerialRX: %ld test_counter: %ld\r\n",numTimer2calls,numRXA, test_counter);
             UARTPrint = 0;
@@ -365,6 +380,9 @@ __interrupt void cpu_timer1_isr(void)
 // Ex 4: This ISR runs every 1 ms. numTimer2calls % 100 == 0 is true once every 100
 // calls, so the LED update and printing only happen every 100 ms. Doing them every
 // 1 ms would blur the LEDs and flood Tera Term.
+// Ex 2 timing note: in Exercise 2 the timer period was 0.25 s and this block ran on every
+// call, so the LED count went up every 0.25 s (checklist item 2). After the Exercise 4 change
+// the same counting code runs every 100 ms, so the count now goes up 10 times per second.
 __interrupt void cpu_timer2_isr(void)
 {
 	// Blink LaunchPad Blue LED
@@ -391,72 +409,72 @@ __interrupt void cpu_timer2_isr(void)
 
 // Copied unchanged from Exercise 1.
 void SetLEDRowsOnOff(int16_t rows){
-    //row 1
+    //bit 0: bottom row (LED5, LED10, LED15)
     if ((rows & 0x1) == 0x1) {
-        //turning on row 1
-        GpioDataRegs.GPASET.bit.GPIO22 = 1;
-        GpioDataRegs.GPESET.bit.GPIO130 = 1;
-        GpioDataRegs.GPBSET.bit.GPIO60 = 1;
-
-    } else {
-        //turning off row 1
-        GpioDataRegs.GPACLEAR.bit.GPIO22 = 1;
-        GpioDataRegs.GPECLEAR.bit.GPIO130 = 1;
-        GpioDataRegs.GPBCLEAR.bit.GPIO60 = 1;
-    }
-
-    //row 2
-    if ((rows & 0x2) == 0x2) {
-        //turning on row 2
-        GpioDataRegs.GPCSET.bit.GPIO94 = 1;
-        GpioDataRegs.GPESET.bit.GPIO131 = 1;
-        GpioDataRegs.GPBSET.bit.GPIO61 = 1;
-
-    } else {
-        //turning off row 2
-        GpioDataRegs.GPCCLEAR.bit.GPIO94 = 1;
-        GpioDataRegs.GPECLEAR.bit.GPIO131 = 1;
-        GpioDataRegs.GPBCLEAR.bit.GPIO61 = 1;
-    }
-    //row 3
-    if ((rows & 0x4) == 0x4) {
-        //turning on row 3
-        GpioDataRegs.GPCSET.bit.GPIO95 = 1;
-        GpioDataRegs.GPASET.bit.GPIO25 = 1;
-        GpioDataRegs.GPESET.bit.GPIO157 = 1;
-
-    } else {
-        //turning off row 3
-        GpioDataRegs.GPCCLEAR.bit.GPIO95 = 1;
-        GpioDataRegs.GPACLEAR.bit.GPIO25 = 1;
-        GpioDataRegs.GPECLEAR.bit.GPIO157 = 1;
-    }
-    //row 4
-    if ((rows & 0x8) == 0x8) {
-        //turning on row 4
-        GpioDataRegs.GPDSET.bit.GPIO97 = 1;
-        GpioDataRegs.GPASET.bit.GPIO26 = 1;
-        GpioDataRegs.GPESET.bit.GPIO158 = 1;
-
-    } else {
-        //turning off row 4
-        GpioDataRegs.GPDCLEAR.bit.GPIO97 = 1;
-        GpioDataRegs.GPACLEAR.bit.GPIO26 = 1;
-        GpioDataRegs.GPECLEAR.bit.GPIO158 = 1;
-    }
-
-    //row 5
-    if ((rows & 0x10) == 0x10) {
-        //turning on row 5
+        //turning on bottom row
         GpioDataRegs.GPDSET.bit.GPIO111 = 1;
         GpioDataRegs.GPASET.bit.GPIO27 = 1;
         GpioDataRegs.GPESET.bit.GPIO159 = 1;
 
     } else {
-        //turning off row 5
+        //turning off bottom row
         GpioDataRegs.GPDCLEAR.bit.GPIO111 = 1;
         GpioDataRegs.GPACLEAR.bit.GPIO27 = 1;
         GpioDataRegs.GPECLEAR.bit.GPIO159 = 1;
+    }
+
+    //bit 1: second row from the bottom (LED4, LED9, LED14)
+    if ((rows & 0x2) == 0x2) {
+        //turning on second row from the bottom
+        GpioDataRegs.GPDSET.bit.GPIO97 = 1;
+        GpioDataRegs.GPASET.bit.GPIO26 = 1;
+        GpioDataRegs.GPESET.bit.GPIO158 = 1;
+
+    } else {
+        //turning off second row from the bottom
+        GpioDataRegs.GPDCLEAR.bit.GPIO97 = 1;
+        GpioDataRegs.GPACLEAR.bit.GPIO26 = 1;
+        GpioDataRegs.GPECLEAR.bit.GPIO158 = 1;
+    }
+    //bit 2: middle row (LED3, LED8, LED13)
+    if ((rows & 0x4) == 0x4) {
+        //turning on middle row
+        GpioDataRegs.GPCSET.bit.GPIO95 = 1;
+        GpioDataRegs.GPASET.bit.GPIO25 = 1;
+        GpioDataRegs.GPESET.bit.GPIO157 = 1;
+
+    } else {
+        //turning off middle row
+        GpioDataRegs.GPCCLEAR.bit.GPIO95 = 1;
+        GpioDataRegs.GPACLEAR.bit.GPIO25 = 1;
+        GpioDataRegs.GPECLEAR.bit.GPIO157 = 1;
+    }
+    //bit 3: second row from the top (LED2, LED7, LED12)
+    if ((rows & 0x8) == 0x8) {
+        //turning on second row from the top
+        GpioDataRegs.GPCSET.bit.GPIO94 = 1;
+        GpioDataRegs.GPESET.bit.GPIO131 = 1;
+        GpioDataRegs.GPBSET.bit.GPIO61 = 1;
+
+    } else {
+        //turning off second row from the top
+        GpioDataRegs.GPCCLEAR.bit.GPIO94 = 1;
+        GpioDataRegs.GPECLEAR.bit.GPIO131 = 1;
+        GpioDataRegs.GPBCLEAR.bit.GPIO61 = 1;
+    }
+
+    //bit 4: top row (LED1, LED6, LED11)
+    if ((rows & 0x10) == 0x10) {
+        //turning on top row
+        GpioDataRegs.GPASET.bit.GPIO22 = 1;
+        GpioDataRegs.GPESET.bit.GPIO130 = 1;
+        GpioDataRegs.GPBSET.bit.GPIO60 = 1;
+
+    } else {
+        //turning off top row
+        GpioDataRegs.GPACLEAR.bit.GPIO22 = 1;
+        GpioDataRegs.GPECLEAR.bit.GPIO130 = 1;
+        GpioDataRegs.GPBCLEAR.bit.GPIO60 = 1;
     }
 }
 

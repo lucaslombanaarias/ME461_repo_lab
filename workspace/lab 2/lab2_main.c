@@ -1,7 +1,14 @@
 //#############################################################################
-// FILE:   LABstarter_main.c
+// FILE:   lab2_main.c
 //
-// TITLE:  Lab Starter
+// TITLE:  ME 461 Lab 2, Exercise 1: CPU Timer 2, UART printing, LED rows and push buttons
+//
+// NAME:   Lucas Lombana Arias
+//
+// This project covers Exercise 1. CPU Timer 2 runs every 0.25 s. Its interrupt reads the
+// four push buttons with ReadPushButtons() and shows the result on the five LED rows with
+// SetLEDRowsOnOff(). The main while loop prints the button state to Tera Term.
+// Exercises 2-4 are in the lab2_copy project (lab2_copy_main.c).
 //#############################################################################
 
 // Included Files
@@ -258,7 +265,8 @@ void main(void)
     ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 10000);
     ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 20000);
     // Ex 1.2: Timer 2 period = 250000 us = 0.25 s. The period register is 32-bit unsigned
-    // and counts at 200 MHz, so the max period is (2^32 - 1) / 200e6 = 21.47 s.
+    // and counts down at 200 MHz. The largest PRD is 2^32 - 1, and TIM counts from PRD down to 0
+    // inclusive, so the longest period is 2^32 counts: 2^32 / 200e6 = 21.47483648 s.
     ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 250000);
 
     // Enable CpuTimer Interrupt bit TIE
@@ -296,6 +304,8 @@ void main(void)
     {
         // Ex 1.3: The ISR sets UARTPrint = 1 to request a print. main prints here and clears it
         // so each request prints once. Printing is slow, so it stays out of the ISR.
+        // Ex 1.5: pb_state was added to the print. It is an int16_t, so it uses %d
+        // (numTimer2calls and numRXA are 32-bit, so they use %ld).
         if (UARTPrint == 1 ) {
 			serial_printf(&SerialA,"Num Timer2:%ld Num SerialRX: %ld pb_state: %d\r\n",numTimer2calls,numRXA, pb_state);
             UARTPrint = 0;
@@ -366,7 +376,7 @@ __interrupt void cpu_timer2_isr(void)
 {
 	// Blink LaunchPad Blue LED
     GpioDataRegs.GPATOGGLE.bit.GPIO31 = 1;
-    test_counter++;
+    test_counter++; // Ex 1.4 test variable, left in place; its SetLEDRowsOnOff call was replaced by Ex 1.5.
     pb_state = ReadPushButtons();
     SetLEDRowsOnOff(pb_state);
 
@@ -377,77 +387,78 @@ __interrupt void cpu_timer2_isr(void)
 	}
 }
 
-// Ex 1.4a: Sets the five LED rows from the 5 lowest bits of rows. Each if ANDs rows
+// Ex 1.4a: Sets the five LED rows from the 5 lowest bits of rows (bit 0 = bottom row,
+// bit 4 = top row, matching the handout). Each if ANDs rows
 // with one bit mask (0x1, 0x2, 0x4, 0x8, 0x10). If the bit is set, that row's three LEDs
 // turn on with GP?SET; otherwise they turn off with GP?CLEAR. Higher bits are ignored,
 // so values above 31 wrap around (32 displays the same as 0).
 void SetLEDRowsOnOff(int16_t rows){
-    //row 1
+    //bit 0: bottom row (LED5, LED10, LED15)
     if ((rows & 0x1) == 0x1) {
-        //turning on row 1
-        GpioDataRegs.GPASET.bit.GPIO22 = 1;
-        GpioDataRegs.GPESET.bit.GPIO130 = 1;
-        GpioDataRegs.GPBSET.bit.GPIO60 = 1;
-
-    } else {
-        //turning off row 1
-        GpioDataRegs.GPACLEAR.bit.GPIO22 = 1;
-        GpioDataRegs.GPECLEAR.bit.GPIO130 = 1;
-        GpioDataRegs.GPBCLEAR.bit.GPIO60 = 1;
-    }
-
-    //row 2
-    if ((rows & 0x2) == 0x2) {
-        //turning on row 2
-        GpioDataRegs.GPCSET.bit.GPIO94 = 1;
-        GpioDataRegs.GPESET.bit.GPIO131 = 1;
-        GpioDataRegs.GPBSET.bit.GPIO61 = 1;
-
-    } else {
-        //turning off row 2
-        GpioDataRegs.GPCCLEAR.bit.GPIO94 = 1;
-        GpioDataRegs.GPECLEAR.bit.GPIO131 = 1;
-        GpioDataRegs.GPBCLEAR.bit.GPIO61 = 1;
-    }
-    //row 3
-    if ((rows & 0x4) == 0x4) {
-        //turning on row 3
-        GpioDataRegs.GPCSET.bit.GPIO95 = 1;
-        GpioDataRegs.GPASET.bit.GPIO25 = 1;
-        GpioDataRegs.GPESET.bit.GPIO157 = 1;
-
-    } else {
-        //turning off row 3
-        GpioDataRegs.GPCCLEAR.bit.GPIO95 = 1;
-        GpioDataRegs.GPACLEAR.bit.GPIO25 = 1;
-        GpioDataRegs.GPECLEAR.bit.GPIO157 = 1;
-    }
-    //row 4
-    if ((rows & 0x8) == 0x8) {
-        //turning on row 4
-        GpioDataRegs.GPDSET.bit.GPIO97 = 1;
-        GpioDataRegs.GPASET.bit.GPIO26 = 1;
-        GpioDataRegs.GPESET.bit.GPIO158 = 1;
-
-    } else {
-        //turning off row 4
-        GpioDataRegs.GPDCLEAR.bit.GPIO97 = 1;
-        GpioDataRegs.GPACLEAR.bit.GPIO26 = 1;
-        GpioDataRegs.GPECLEAR.bit.GPIO158 = 1;
-    }
-
-    //row 5
-    if ((rows & 0x10) == 0x10) {
-        //turning on row 5
+        //turning on bottom row
         GpioDataRegs.GPDSET.bit.GPIO111 = 1;
         GpioDataRegs.GPASET.bit.GPIO27 = 1;
         GpioDataRegs.GPESET.bit.GPIO159 = 1;
 
     } else {
-        //turning off row 5
+        //turning off bottom row
         GpioDataRegs.GPDCLEAR.bit.GPIO111 = 1;
         GpioDataRegs.GPACLEAR.bit.GPIO27 = 1;
         GpioDataRegs.GPECLEAR.bit.GPIO159 = 1;
+    }
+
+    //bit 1: second row from the bottom (LED4, LED9, LED14)
+    if ((rows & 0x2) == 0x2) {
+        //turning on second row from the bottom
+        GpioDataRegs.GPDSET.bit.GPIO97 = 1;
+        GpioDataRegs.GPASET.bit.GPIO26 = 1;
+        GpioDataRegs.GPESET.bit.GPIO158 = 1;
+
+    } else {
+        //turning off second row from the bottom
+        GpioDataRegs.GPDCLEAR.bit.GPIO97 = 1;
+        GpioDataRegs.GPACLEAR.bit.GPIO26 = 1;
+        GpioDataRegs.GPECLEAR.bit.GPIO158 = 1;
+    }
+    //bit 2: middle row (LED3, LED8, LED13)
+    if ((rows & 0x4) == 0x4) {
+        //turning on middle row
+        GpioDataRegs.GPCSET.bit.GPIO95 = 1;
+        GpioDataRegs.GPASET.bit.GPIO25 = 1;
+        GpioDataRegs.GPESET.bit.GPIO157 = 1;
+
+    } else {
+        //turning off middle row
+        GpioDataRegs.GPCCLEAR.bit.GPIO95 = 1;
+        GpioDataRegs.GPACLEAR.bit.GPIO25 = 1;
+        GpioDataRegs.GPECLEAR.bit.GPIO157 = 1;
+    }
+    //bit 3: second row from the top (LED2, LED7, LED12)
+    if ((rows & 0x8) == 0x8) {
+        //turning on second row from the top
+        GpioDataRegs.GPCSET.bit.GPIO94 = 1;
+        GpioDataRegs.GPESET.bit.GPIO131 = 1;
+        GpioDataRegs.GPBSET.bit.GPIO61 = 1;
+
+    } else {
+        //turning off second row from the top
+        GpioDataRegs.GPCCLEAR.bit.GPIO94 = 1;
+        GpioDataRegs.GPECLEAR.bit.GPIO131 = 1;
+        GpioDataRegs.GPBCLEAR.bit.GPIO61 = 1;
+    }
+
+    //bit 4: top row (LED1, LED6, LED11)
+    if ((rows & 0x10) == 0x10) {
+        //turning on top row
+        GpioDataRegs.GPASET.bit.GPIO22 = 1;
+        GpioDataRegs.GPESET.bit.GPIO130 = 1;
+        GpioDataRegs.GPBSET.bit.GPIO60 = 1;
+
+    } else {
+        //turning off top row
+        GpioDataRegs.GPACLEAR.bit.GPIO22 = 1;
+        GpioDataRegs.GPECLEAR.bit.GPIO130 = 1;
+        GpioDataRegs.GPBCLEAR.bit.GPIO60 = 1;
     }
 }
 
