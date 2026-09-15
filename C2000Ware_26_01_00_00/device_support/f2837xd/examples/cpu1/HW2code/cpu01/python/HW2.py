@@ -57,7 +57,7 @@ import serial
 # On Windows a port looks like "COM20".  On macOS/Linux it looks like
 # "/dev/tty.usbserial-XXXX" or "/dev/ttyUSB0".  Use the Arduino IDE's port
 # menu or your OS device manager to find the right name, then edit this line.
-SERIAL_PORT = "COM36"
+SERIAL_PORT = "COM20"
 
 # Baud rate = bits per second on the serial wire.  This number MUST match the
 # value the RedBoard firmware uses (e.g. `Serial.begin(115200);` in the C code),

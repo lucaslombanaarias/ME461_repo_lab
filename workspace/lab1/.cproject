@@ -4,10 +4,10 @@
         <cconfiguration id="com.ti.ccstudio.buildDefinitions.C2000.Default.395945103">
             <storageModule buildSystemId="org.eclipse.cdt.managedbuilder.core.configurationDataProvider" id="com.ti.ccstudio.buildDefinitions.C2000.Default.395945103" moduleId="org.eclipse.cdt.core.settings" name="CPU1_RAM">
                 <macros>
-                    <stringMacro name="C2000WARE_COMMON_INCLUDE" type="VALUE_PATH_ANY" value="C:/lucas16_smridhi3/ME461_repo_lab/C2000Ware_26_01_00_00/device_support/f2837xd/common/include/"/>
-                    <stringMacro name="C2000WARE_DSPLIB_ROOT" type="VALUE_PATH_ANY" value="C:/lucas16_smridhi3/ME461_repo_lab/C2000Ware_26_01_00_00/libraries/dsp/FPU/c28/include/"/>
-                    <stringMacro name="C2000WARE_HEADERS_INCLUDE" type="VALUE_PATH_ANY" value="C:/lucas16_smridhi3/ME461_repo_lab/C2000Ware_26_01_00_00/device_support/f2837xd/headers/include/"/>
-                    <stringMacro name="C2000WARE_DLIB_ROOT" type="VALUE_PATH_ANY" value="C:/lucas16_smridhi3/ME461_repo_lab/C2000Ware_26_01_00_00/driverlib/f2837xd/driverlib/"/>
+                    <stringMacro name="C2000WARE_COMMON_INCLUDE" type="VALUE_PATH_ANY" value="${ProjDirPath}/../../C2000Ware_26_01_00_00/device_support/f2837xd/common/include/"/>
+                    <stringMacro name="C2000WARE_DSPLIB_ROOT" type="VALUE_PATH_ANY" value="${ProjDirPath}/../../C2000Ware_26_01_00_00/libraries/dsp/FPU/c28/include/"/>
+                    <stringMacro name="C2000WARE_HEADERS_INCLUDE" type="VALUE_PATH_ANY" value="${ProjDirPath}/../../C2000Ware_26_01_00_00/device_support/f2837xd/headers/include/"/>
+                    <stringMacro name="C2000WARE_DLIB_ROOT" type="VALUE_PATH_ANY" value="${ProjDirPath}/../../C2000Ware_26_01_00_00/driverlib/f2837xd/driverlib/"/>
                 </macros>
                 <externalSettings/>
                 <extensions>
@@ -97,10 +97,10 @@
         <cconfiguration id="com.ti.ccstudio.buildDefinitions.C2000.Default.2032587387">
             <storageModule buildSystemId="org.eclipse.cdt.managedbuilder.core.configurationDataProvider" id="com.ti.ccstudio.buildDefinitions.C2000.Default.2032587387" moduleId="org.eclipse.cdt.core.settings" name="CPU1_FLASH">
                 <macros>
-                    <stringMacro name="C2000WARE_COMMON_INCLUDE" type="VALUE_PATH_ANY" value="C:/lucas16_smridhi3/ME461_repo_lab/C2000Ware_26_01_00_00/device_support/f2837xd/common/include/"/>
-                    <stringMacro name="C2000WARE_DSPLIB_ROOT" type="VALUE_PATH_ANY" value="C:/lucas16_smridhi3/ME461_repo_lab/C2000Ware_26_01_00_00/libraries/dsp/FPU/c28/include/"/>
-                    <stringMacro name="C2000WARE_HEADERS_INCLUDE" type="VALUE_PATH_ANY" value="C:/lucas16_smridhi3/ME461_repo_lab/C2000Ware_26_01_00_00/device_support/f2837xd/headers/include/"/>
-                    <stringMacro name="C2000WARE_DLIB_ROOT" type="VALUE_PATH_ANY" value="C:/lucas16_smridhi3/ME461_repo_lab/C2000Ware_26_01_00_00/driverlib/f2837xd/driverlib/"/>
+                    <stringMacro name="C2000WARE_COMMON_INCLUDE" type="VALUE_PATH_ANY" value="${ProjDirPath}/../../C2000Ware_26_01_00_00/device_support/f2837xd/common/include/"/>
+                    <stringMacro name="C2000WARE_DSPLIB_ROOT" type="VALUE_PATH_ANY" value="${ProjDirPath}/../../C2000Ware_26_01_00_00/libraries/dsp/FPU/c28/include/"/>
+                    <stringMacro name="C2000WARE_HEADERS_INCLUDE" type="VALUE_PATH_ANY" value="${ProjDirPath}/../../C2000Ware_26_01_00_00/device_support/f2837xd/headers/include/"/>
+                    <stringMacro name="C2000WARE_DLIB_ROOT" type="VALUE_PATH_ANY" value="${ProjDirPath}/../../C2000Ware_26_01_00_00/driverlib/f2837xd/driverlib/"/>
                 </macros>
                 <externalSettings/>
                 <extensions>
