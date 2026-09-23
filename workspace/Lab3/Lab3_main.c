@@ -45,6 +45,9 @@ uint16_t LEDdisplaynum = 0;
 //SK + LLA
 int16_t updown = 1; // increase/decrease flag for CMPA (duty cycle)
 
+void setEPWM2A(float controleffort);
+void setEPWM2B(float controleffort);
+
 
 void main(void)
 {
@@ -461,31 +464,58 @@ __interrupt void cpu_timer2_isr(void)
 	if ((numTimer2calls % 400)== 0) {
 		UARTPrint = 1;
     }
+    float controleffort = 0;
     if(updown == 1){
         EPwm12Regs.CMPA.bit.CMPA++;
+        controleffort++;
         if(EPwm12Regs.CMPA.bit.CMPA == EPwm12Regs.TBPRD){
             updown = 0;
         }
     }
     else{
         EPwm12Regs.CMPA.bit.CMPA--;
+        controleffort++;
         if(EPwm12Regs.CMPA.bit.CMPA == 0){
             updown = 1;
         }
     }
+    setEPWM2A(controleffort);
+    setEPWM2B(controleffort);
 }
 
-    //     //SK + LLA, switching updown if we reach condition
-    //     if(EPwm12Regs.TBPRD == EPwm12Regs.CMPA.bit.CMPA){
-    //         updown = 0;
-    //     } else if (EPwm12Regs.TBPRD == 0) {
-    //         updown = 1;
-    //     }
 
-    //     // counting up or counting down depending on flag
-    //     if (updown == 1) {
-    //         EPwm12Regs.CMPA.bit.CMPA++;
-    //     } else {
-    //         EPwm12Regs.CMPA.bit.CMPA--;
-    //     }
-	// }
+void setEPWM2A(float controleffort) {
+    if (controleffort < -10.0) {
+        controleffort = -10.0;
+    }
+    else if (controleffort > 10.0) {
+        controleffort = 10.0;
+    }
+    
+    //scaling
+    float duty = 0; 
+    if (controleffort / 10.0 > 0) {
+        duty = (controleffort / 10.0) * 0.50 + 0.50;
+    } else if (controleffort / 10.0 < 0) {
+        duty = (controleffort / 10.0) * 0.50;
+    }
+    EPwm2Regs.CMPA.bit.CMPA = duty*EPwm2Regs.TBPRD; //set duty cycle SK+LLA
+}
+void setEPWM2B(float controleffort) {
+    controleffort = -controleffort; //flips sign SK+LLA
+    if (controleffort < -10.0) {
+        controleffort = -10.0;
+    }
+    else if (controleffort > 10.0) {
+        controleffort = 10.0;
+    }
+    
+    //scaling
+    float duty = 0; 
+    if (controleffort / 10.0 > 0) {
+        duty = (controleffort / 10.0) * 0.50 + 0.50;
+    } else if (controleffort / 10.0 < 0) {
+        duty = (controleffort / 10.0) * 0.50;
+    }
+    EPwm2Regs.CMPB.bit.CMPB = duty*EPwm2Regs.TBPRD; //set duty cycle SK+LLA
+}
