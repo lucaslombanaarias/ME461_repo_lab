@@ -291,7 +291,7 @@ void main(void)
     //TBPHS SK + LLA
     EPwm12Regs.TBPHS.bit.TBPHS = 0; // Set the phase to zero
  
-    //EPWM2A setup SK + LLA
+    //EPWM2 setup SK + LLA
     EPwm2Regs.TBPHS.bit.TBPHS = 0; // Set the phase to zero
     EPwm2Regs.TBCTL.bit.CTRMODE = 0; //setting count up mode SK + LLA
     EPwm2Regs.TBCTL.bit.FREE_SOFT = 3; //setting free soft to free run with =1x 
@@ -307,7 +307,7 @@ void main(void)
     EPwm2Regs.AQCTLB.bit.ZRO = 2; // B: pin be set when the TBCTR register is zero
 
 
-    //EPWM8A setup SK + LLA
+    //EPWM8 setup SK + LLA
     EPwm8Regs.TBPHS.bit.TBPHS = 0; // Set the phase to zero
     EPwm8Regs.TBCTL.bit.CTRMODE = 0; //setting count up mode SK + LLA
     EPwm8Regs.TBCTL.bit.FREE_SOFT = 3; //setting free soft to free run with =1x 
@@ -323,7 +323,7 @@ void main(void)
     EPwm8Regs.AQCTLB.bit.ZRO = 2; // B: pin be set when the TBCTR register is zero
 
 
-    //EPWM9A setup SK + LLA
+    //EPWM9 setup SK + LLA
     EPwm9Regs.TBCTL.bit.CTRMODE = 0; //setting count up mode SK + LLA
     EPwm9Regs.TBCTL.bit.FREE_SOFT = 3; //setting free soft to free run with =1x 
     EPwm9Regs.TBCTL.bit.PHSEN = 0; //disable phase loading
@@ -331,11 +331,8 @@ void main(void)
     EPwm9Regs.TBCTR = 0; //set time base counter equal to 0
     EPwm9Regs.TBPRD = 2500; //set period to 50 microseconds
     EPwm9Regs.CMPA.bit.CMPA = 0; // A: Initially start the duty cycle at 0%. 
-    EPwm9Regs.CMPB.bit.CMPB = 0; // B: Initially start the duty cycle at 0%. 
     EPwm9Regs.AQCTLA.bit.CAU = 1; // A: signal pin be cleared when the TBCTR register reaches the value in CMPA
-    EPwm9Regs.AQCTLB.bit.CBU = 1; // B: signal pin be cleared when the TBCTR register reaches the value in CMPB
     EPwm9Regs.AQCTLA.bit.ZRO = 2; // A: pin be set when the TBCTR register is zero
-    EPwm9Regs.AQCTLB.bit.ZRO = 2; // B: pin be set when the TBCTR register is zero
     
 
     // SK + LLA set the PinMux so EPWM12A is used instead of GPIO22
@@ -355,9 +352,6 @@ void main(void)
 
     // SK + LLA set the PinMux so EPWM9A is used instead of GPIO16
     GPIO_SetupPinMux(16, GPIO_MUX_CPU1, 5); //GPIO PinName, CPU, Mux Index
-
-    // SK + LLA set the PinMux so EPWM9B is used instead of GPIO17
-    GPIO_SetupPinMux(17, GPIO_MUX_CPU1, 5); //GPIO PinName, CPU, Mux Index
 
     EALLOW; // Below are protected registers
     GpioCtrlRegs.GPAPUD.bit.GPIO2 = 1; // For EPWM2A
@@ -467,7 +461,7 @@ __interrupt void cpu_timer2_isr(void)
 		UARTPrint = 1;
     }
     if(updown == 1){
-        EPwm12Regs.CMPA.bit.CMPA++;
+        //EPwm12Regs.CMPA.bit.CMPA++; //Exercise 1 LLA + SK 
         controleffort+=0.01;
         if(controleffort>=10.0){ //used to be EPwm12Regs.CMPA.bit.CMPA == EPwm12Regs.TBPRD
             controleffort = 10.0;
@@ -475,10 +469,10 @@ __interrupt void cpu_timer2_isr(void)
         }
     }
     else{
-        EPwm12Regs.CMPA.bit.CMPA--;
+        //EPwm12Regs.CMPA.bit.CMPA--; //Exercise 1 LLA + SK 
         controleffort-=0.01;
-        if(controleffort<=-10){ //used to be EPwm12Regs.CMPA.bit.CMPA == 0 ; LLA
-            controleffort = -10;
+        if(controleffort<=-10.0){ //used to be EPwm12Regs.CMPA.bit.CMPA == 0 ; LLA
+            controleffort = -10.0;
             updown = 1;
         }
     }
