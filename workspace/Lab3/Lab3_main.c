@@ -42,8 +42,9 @@ extern uint32_t numRXA;
 uint16_t UARTPrint = 0;
 uint16_t LEDdisplaynum = 0;
 
-//SK + LLA
+//SK + LLA global variables
 int16_t updown = 1; // increase/decrease flag for CMPA (duty cycle)
+float controleffort = -10;
 
 void setEPWM2A(float controleffort);
 void setEPWM2B(float controleffort);
@@ -464,18 +465,19 @@ __interrupt void cpu_timer2_isr(void)
 	if ((numTimer2calls % 400)== 0) {
 		UARTPrint = 1;
     }
-    float controleffort = 0;
     if(updown == 1){
         EPwm12Regs.CMPA.bit.CMPA++;
         controleffort++;
-        if(EPwm12Regs.CMPA.bit.CMPA == EPwm12Regs.TBPRD){
+        if(controleffort>=10.0){ //used to be EPwm12Regs.CMPA.bit.CMPA == EPwm12Regs.TBPRD
+            controleffort = 10.0;
             updown = 0;
         }
     }
     else{
         EPwm12Regs.CMPA.bit.CMPA--;
-        controleffort++;
-        if(EPwm12Regs.CMPA.bit.CMPA == 0){
+        controleffort--;
+        if(controleffort<=-10){ //used to be EPwm12Regs.CMPA.bit.CMPA == 0 ; LLA
+            controleffort = -10;
             updown = 1;
         }
     }
