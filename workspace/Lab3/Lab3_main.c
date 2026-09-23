@@ -274,6 +274,7 @@ void main(void)
     EPwm12Regs.TBCTL.bit.FREE_SOFT = 3; //setting free soft to free run with =1x 
     EPwm12Regs.TBCTL.bit.PHSEN = 0; //disable phase loading
     EPwm12Regs.TBCTL.bit.CLKDIV = 0; //clock divide 1
+    
 
     //TBCTR SK + LLA
     EPwm12Regs.TBCTR = 0; //set time base counter equal to 0
@@ -287,6 +288,9 @@ void main(void)
     EPwm12Regs.AQCTLA.bit.CAU = 1; // signal pin be cleared when the TBCTR register reaches the value in CMPA
     EPwm12Regs.AQCTLA.bit.ZRO = 2; // pin be set when the TBCTR register is zero
 
+    //TBPHS SK + LLA
+    EPwm12Regs.TBPHS.bit.TBPHS = 0; // Set the phase to zero
+ 
     //EPWM2A setup SK + LLA
     EPwm2Regs.TBPHS.bit.TBPHS = 0; // Set the phase to zero
     EPwm2Regs.TBCTL.bit.CTRMODE = 0; //setting count up mode SK + LLA
@@ -301,7 +305,6 @@ void main(void)
     EPwm2Regs.AQCTLB.bit.CBU = 1; // B: signal pin be cleared when the TBCTR register reaches the value in CMPB
     EPwm2Regs.AQCTLA.bit.ZRO = 2; // A: pin be set when the TBCTR register is zero
     EPwm2Regs.AQCTLB.bit.ZRO = 2; // B: pin be set when the TBCTR register is zero
-    EPwm2Regs.TBPHS.bit.TBPHS = 0; // Set the phase to zero
 
 
     //EPWM8A setup SK + LLA
@@ -318,7 +321,6 @@ void main(void)
     EPwm8Regs.AQCTLB.bit.CBU = 1; // B: signal pin be cleared when the TBCTR register reaches the value in CMPB
     EPwm8Regs.AQCTLA.bit.ZRO = 2; // A: pin be set when the TBCTR register is zero
     EPwm8Regs.AQCTLB.bit.ZRO = 2; // B: pin be set when the TBCTR register is zero
-    EPwm8Regs.TBPHS.bit.TBPHS = 0; // Set the phase to zero
 
 
     //EPWM9A setup SK + LLA
@@ -334,7 +336,6 @@ void main(void)
     EPwm9Regs.AQCTLB.bit.CBU = 1; // B: signal pin be cleared when the TBCTR register reaches the value in CMPB
     EPwm9Regs.AQCTLA.bit.ZRO = 2; // A: pin be set when the TBCTR register is zero
     EPwm9Regs.AQCTLB.bit.ZRO = 2; // B: pin be set when the TBCTR register is zero
-    EPwm9Regs.TBPHS.bit.TBPHS = 0; // Set the phase to zero
     
 
     // SK + LLA set the PinMux so EPWM12A is used instead of GPIO22
@@ -467,7 +468,7 @@ __interrupt void cpu_timer2_isr(void)
     }
     if(updown == 1){
         EPwm12Regs.CMPA.bit.CMPA++;
-        controleffort+=0.2;
+        controleffort+=0.01;
         if(controleffort>=10.0){ //used to be EPwm12Regs.CMPA.bit.CMPA == EPwm12Regs.TBPRD
             controleffort = 10.0;
             updown = 0;
@@ -475,7 +476,7 @@ __interrupt void cpu_timer2_isr(void)
     }
     else{
         EPwm12Regs.CMPA.bit.CMPA--;
-        controleffort-=0.2;
+        controleffort-=0.01;
         if(controleffort<=-10){ //used to be EPwm12Regs.CMPA.bit.CMPA == 0 ; LLA
             controleffort = -10;
             updown = 1;
