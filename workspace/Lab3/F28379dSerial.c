@@ -651,8 +651,11 @@ __interrupt void RXAINT_recv_ready(void)
         SciaRegs.SCIFFRX.bit.RXFIFORESET = 1;
     } else {
         RXAdata = RXAdata & 0x00FF;
-        // Lab 3 UART oscilloscope demo SK + LLA: echo characters typed in Tera Term out of UARTD
+        // Lab 3 UART oscilloscope demo SK + LLA: echo characters typed in Tera Term out of UARTD (GPIO104)
         // commented out after the demo so it does not interfere with future code that uses UARTD
+        // TA question: each character is 1 start bit (low), 8 data bits sent LSB first, then 1 stop bit (high).
+        //   For example 'a' = 0x61 = 0110 0001, so the scope shows low, 1,0,0,0,0,1,1,0, high.
+        //   At 115200 baud one bit lasts 1/115200 = 8.68 microseconds, which we checked with the scope cursors.
         //char tmp[2];
         //tmp[0] = RXAdata;
         //serial_sendSCID(&SerialD, tmp,1);

@@ -267,49 +267,60 @@ void main(void)
     // Configure CPU-Timer 0, 1, and 2 to interrupt every given period:
     // 200MHz CPU Freq,                       Period (in uSeconds)
     ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 10000);
-    // Exercise 4 SK + LLA: each song array entry is one sixteenth note. The sheet music tempo is 156 quarter notes per minute,
-    // so one sixteenth = 60s / 156 / 4 = 96.154 ms. 125 ms (the lab default) would play the song slower at 120 bpm.
+    // Exercise 4 SK + LLA: changed CPU Timer 1 from the starter code's 20ms. Each song array entry is one sixteenth note.
+    // The sheet music tempo is 156 quarter notes per minute, so one sixteenth = 60s / 156 / 4 = 96.154 ms.
+    // 125 ms (the lab default) would play the song slower at 120 bpm.
     ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 96154); //96.154 milliseconds per sixteenth note for Bad Piggies at 156 bpm
-    ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 1000); //1 milliseconds btw
+    ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 1000); // SK + LLA: 1 millisecond, used for the Exercise 1-3 ramps
 
     // Enable CpuTimer Interrupt bit TIE
     CpuTimer0Regs.TCR.all = 0x4000;
     CpuTimer1Regs.TCR.all = 0x4000;
     CpuTimer2Regs.TCR.all = 0x4000;
 
-	init_serialSCIA(&SerialA,115200); //uncommented for UART oscillation SK+LLA
+	init_serialSCIA(&SerialA,115200);
 
 
-    //Exercise 1: EPWM12A setup to drive LED1 (20kHz carrier)
-    //TBCTL SK + LLA
-    EPwm12Regs.TBCTL.bit.CTRMODE = 0; //setting count up mode SK + LLA
-    EPwm12Regs.TBCTL.bit.FREE_SOFT = 3; //setting free soft to free run with =1x 
+    // Exercise 1 SK + LLA: EPWM12A setup to drive LED1 with a 20kHz PWM signal
+    //TBCTL
+    EPwm12Regs.TBCTL.bit.CTRMODE = 0; //count up mode
+    EPwm12Regs.TBCTL.bit.FREE_SOFT = 3; //free run (2 or 3), so the PWM keeps running when a breakpoint stops the code
     EPwm12Regs.TBCTL.bit.PHSEN = 0; //disable phase loading
-    EPwm12Regs.TBCTL.bit.CLKDIV = 0; //clock divide 1
-    
+    EPwm12Regs.TBCTL.bit.CLKDIV = 0; //clock divide by 1, so TBCTR counts at 50MHz
 
-    //TBCTR SK + LLA
-    EPwm12Regs.TBCTR = 0; //set time base counter equal to 0
+    //TBCTR
+    EPwm12Regs.TBCTR = 0; //start the time base counter at 0
 
-    //TBPRD SK + LLA
+    //TBPRD
     EPwm12Regs.TBPRD = 2500; //set period to 50 microseconds (50MHz / 2500 = 20kHz)
-    //CMPA SK + LLA
-    EPwm12Regs.CMPA.bit.CMPA = 0; // Initially start the duty cycle at 0%. 
+    //CMPA
+    EPwm12Regs.CMPA.bit.CMPA = 0; //initially start the duty cycle at 0% (LED1 off)
 
-    //AQCTLA SK + LLA
-    EPwm12Regs.AQCTLA.bit.CAU = 1; // signal pin be cleared when the TBCTR register reaches the value in CMPA
-    EPwm12Regs.AQCTLA.bit.ZRO = 2; // pin be set when the TBCTR register is zero
+    //AQCTLA
+    EPwm12Regs.AQCTLA.bit.CAU = 1; //clear the pin (low) when TBCTR counts up to CMPA
+    EPwm12Regs.AQCTLA.bit.ZRO = 2; //set the pin (high) when TBCTR is zero
 
-    //TBPHS SK + LLA
-    EPwm12Regs.TBPHS.bit.TBPHS = 0; // Set the phase to zero
+    //TBPHS
+    EPwm12Regs.TBPHS.bit.TBPHS = 0; //set the phase to zero (not used since PHSEN = 0, seen in TI examples)
+
+    // Exercise 1 TA questions:
+    // CLKDIV is 3 bits, so the smallest value is 0 and the largest is 7 (binary 111), which divides the clock by 2^7 = 128.
+    // CAU is 2 bits so it can be 0-3. When TBCTR counts up to CMPA: 0 = do nothing, 1 = clear the pin low,
+    //   2 = set the pin high, 3 = toggle the pin.
+    // LED1: CMPA = TBPRD/2 is 50% duty so LED1 is about half as bright, CMPA = TBPRD is 100% duty so LED1 is fully on.
+    // CLKDIV = 5 and TBPRD = 39062: 50MHz / 2^5 = 1.5625MHz, 39062 / 1.5625MHz = 25ms period (40Hz).
+    //   That is slow enough to see LED1 flicker, which is why the carrier frequency matters.
  
-    //Exercise 2: EPWM2A/B setup to drive the DC motors (20kHz carrier) SK + LLA
-    EPwm2Regs.TBPHS.bit.TBPHS = 0; // Set the phase to zero
-    EPwm2Regs.TBCTL.bit.CTRMODE = 0; //setting count up mode SK + LLA
-    EPwm2Regs.TBCTL.bit.FREE_SOFT = 3; //setting free soft to free run with =1x 
+    // Exercise 2 SK + LLA: EPWM2A/B setup to drive the DC motors with a 20kHz PWM signal (copied from the EPWM12A setup)
+    // EPWM2A (GPIO2) drives the right motor, EPWM2B (GPIO3) drives the left motor. The PWM drives the H-bridge
+    // direction pin: 50% duty = zero average = stopped, 100% = full torque forward, 0% = full torque backward,
+    // 75% = forward at 50% torque. 20kHz is too fast for the motor to follow, so it only responds to the average.
+    EPwm2Regs.TBPHS.bit.TBPHS = 0; //set the phase to zero
+    EPwm2Regs.TBCTL.bit.CTRMODE = 0; //count up mode
+    EPwm2Regs.TBCTL.bit.FREE_SOFT = 3; //free run, so the PWM keeps running when a breakpoint stops the code
     EPwm2Regs.TBCTL.bit.PHSEN = 0; //disable phase loading
-    EPwm2Regs.TBCTL.bit.CLKDIV = 0; //clock divide 1
-    EPwm2Regs.TBCTR = 0; //set time base counter equal to 0
+    EPwm2Regs.TBCTL.bit.CLKDIV = 0; //clock divide by 1
+    EPwm2Regs.TBCTR = 0; //start the time base counter at 0
     EPwm2Regs.TBPRD = 2500; //set period to 50 microseconds (50MHz / 2500 = 20kHz)
     EPwm2Regs.CMPA.bit.CMPA = 0; // A: Initially start the duty cycle at 0%. 
     EPwm2Regs.CMPB.bit.CMPB = 0; // B: Initially start the duty cycle at 0%. 
@@ -319,53 +330,72 @@ void main(void)
     EPwm2Regs.AQCTLB.bit.ZRO = 2; // B: pin be set when the TBCTR register is zero
 
 
-    //Exercise 3: EPWM8A/B setup to drive the RC servos (50Hz carrier) SK + LLA
-    EPwm8Regs.TBPHS.bit.TBPHS = 0; // Set the phase to zero
-    EPwm8Regs.TBCTL.bit.CTRMODE = 0; //setting count up mode SK + LLA
-    EPwm8Regs.TBCTL.bit.FREE_SOFT = 3; //setting free soft to free run with =1x 
+    // Exercise 3 SK + LLA: EPWM8A/B setup to drive the RC servos with a 50Hz PWM signal
+    // Exercise 3 changed this block from the Exercise 1 copy: CLKDIV 0 -> 4, TBPRD 2500 -> 62500, CMPA/CMPB 0 -> 8% duty.
+    // TBPRD is 16 bits (max 65535). At 50MHz a 50Hz period needs 1,000,000 counts, which doesn't fit, so we slow the clock
+    // down with CLKDIV. Divide by 8 would need 125000 counts (still too big), divide by 16 needs 62500 (fits).
+    EPwm8Regs.TBPHS.bit.TBPHS = 0; //set the phase to zero
+    EPwm8Regs.TBCTL.bit.CTRMODE = 0; //count up mode
+    EPwm8Regs.TBCTL.bit.FREE_SOFT = 3; //free run, so the PWM keeps running when a breakpoint stops the code
     EPwm8Regs.TBCTL.bit.PHSEN = 0; //disable phase loading
-    EPwm8Regs.TBCTL.bit.CLKDIV = 4; //clock divide 16 (100 binary to hex is 4, is 16 decimal in table 15-22)
-    EPwm8Regs.TBCTR = 0; //set time base counter equal to 0
-    EPwm8Regs.TBPRD = 62500; //set period to 20 milliseconds = 50Hz (50MHz / 16 = 3.125MHz, 3.125MHz / 50Hz = 62500, fits in 16 bits)
-    EPwm8Regs.CMPA.bit.CMPA = 0.08*EPwm8Regs.TBPRD; //set duty cycle to 8% which is 0 degrees SK+LLA
-    EPwm8Regs.CMPB.bit.CMPB = 0.08*EPwm8Regs.TBPRD; //set duty cycle to 8% which is 0 degrees SK+LLA
+    EPwm8Regs.TBCTL.bit.CLKDIV = 4; //CLKDIV = 4 (binary 100) divides the clock by 2^4 = 16, so TBCTR counts at 3.125MHz
+    EPwm8Regs.TBCTR = 0; //start the time base counter at 0
+    EPwm8Regs.TBPRD = 62500; //set period to 20 milliseconds = 50Hz (3.125MHz / 50Hz = 62500)
+    EPwm8Regs.CMPA.bit.CMPA = 0.08*EPwm8Regs.TBPRD; //start at 8% duty cycle = 0 degrees
+    EPwm8Regs.CMPB.bit.CMPB = 0.08*EPwm8Regs.TBPRD; //start at 8% duty cycle = 0 degrees
     EPwm8Regs.AQCTLA.bit.CAU = 1; // A: signal pin be cleared when the TBCTR register reaches the value in CMPA
     EPwm8Regs.AQCTLB.bit.CBU = 1; // B: signal pin be cleared when the TBCTR register reaches the value in CMPB
     EPwm8Regs.AQCTLA.bit.ZRO = 2; // A: pin be set when the TBCTR register is zero
     EPwm8Regs.AQCTLB.bit.ZRO = 2; // B: pin be set when the TBCTR register is zero
 
 
-    //Exercise 4: EPWM9A setup to drive the buzzer (50% duty square wave, TBPRD sets the note) SK + LLA
-    EPwm9Regs.TBPHS.bit.TBPHS = 0; // Set the phase to zero (not used since PHSEN = 0, kept to match the other channels)
-    EPwm9Regs.TBCTL.bit.CTRMODE = 0; //setting count up mode SK + LLA
-    EPwm9Regs.TBCTL.bit.FREE_SOFT = 3; //setting free soft to free run with =1x 
+    // Exercise 4 SK + LLA: EPWM9A setup to drive the buzzer with a 50% duty square wave, TBPRD sets the note
+    // Exercise 4 changed this block from the Exercise 1 copy: CLKDIV 0 -> 1, CMPA commented out, CAU 1 -> 0, ZRO 2 -> 3.
+    // Exercise 4 TA question, why TBPRD = ((50MHz/2)/2)/freq:
+    //   CLKDIV = 1 so TBCTR counts at 50MHz/2 = 25MHz. ZRO = toggle flips the pin every time TBCTR resets to 0,
+    //   so the pin is high for one TBPRD period and low for the next. One full square wave = 2 TBPRD periods,
+    //   freq = 25MHz / (2*TBPRD)  ->  TBPRD = ((50MHz/2)/2)/freq.
+    //   Example A4 = 440Hz: TBPRD = 12,500,000 / 440 = 28409 counts = 1.136ms high, then 1.136ms low,
+    //   so one period is 2.273ms = 440Hz.
+    //    ___________             ___________
+    //   |           |           |           |
+    //   |  TBPRD    |  TBPRD    |           |
+    //___|           |___________|           |___
+    //   |<------ 1 period ----->|
+    EPwm9Regs.TBPHS.bit.TBPHS = 0; //set the phase to zero (not used since PHSEN = 0, kept to match the other channels)
+    EPwm9Regs.TBCTL.bit.CTRMODE = 0; //count up mode
+    EPwm9Regs.TBCTL.bit.FREE_SOFT = 3; //free run, so the PWM keeps running when a breakpoint stops the code
     EPwm9Regs.TBCTL.bit.PHSEN = 0; //disable phase loading
-    EPwm9Regs.TBCTL.bit.CLKDIV = 1; //divide by 2
-    EPwm9Regs.TBCTR = 0; //set time base counter equal to 0
+    EPwm9Regs.TBCTL.bit.CLKDIV = 1; //Exercise 4: divide by 2 (was 0), needed for the note #defines
+    EPwm9Regs.TBCTR = 0; //start the time base counter at 0
     EPwm9Regs.TBPRD = 2500; //starting period, CPU Timer 1 changes TBPRD to each note of the song
-    //EPwm9Regs.CMPA.bit.CMPA = 0; // A: Initially start the duty cycle at 0%. 
-    EPwm9Regs.AQCTLA.bit.CAU = 0; //Week 2: do nothing when CMPA // Week 1: A: signal pin be cleared when the TBCTR register reaches the value in CMPA
-    EPwm9Regs.AQCTLA.bit.ZRO = 3; //Week 2: Toggle EPWMxA output TBCTR = 0// Week 1:// A: pin be set when the TBCTR register is zero
+    //EPwm9Regs.CMPA.bit.CMPA = 0; //Exercise 4: commented out, CMPA is not used since only TBPRD sets the frequency
+    EPwm9Regs.AQCTLA.bit.CAU = 0; //Exercise 4: do nothing when TBCTR reaches CMPA (was 1 = clear)
+    EPwm9Regs.AQCTLA.bit.ZRO = 3; //Exercise 4: toggle the pin when TBCTR = 0 (was 2 = set), this makes the 50% square wave
     
 
-    // SK + LLA set the PinMux so EPWM12A is used instead of GPIO22
+    // SK + LLA: set the PinMux so the PWM pins are driven by the EPWM peripheral instead of being GPIOs.
+    // The mux index for each pin comes from the F28379D LaunchPad PinMux table.
+
+    // Exercise 1: set the PinMux so EPWM12A is used instead of GPIO22 (mux index 5)
     GPIO_SetupPinMux(22, GPIO_MUX_CPU1, 5); //GPIO PinName, CPU, Mux Index
 
-    // SK + LLA set the PinMux so EPWM2A is used instead of GPIO2
+    // Exercise 2: set the PinMux so EPWM2A is used instead of GPIO2 (mux index 1)
     GPIO_SetupPinMux(2, GPIO_MUX_CPU1, 1); //GPIO PinName, CPU, Mux Index
 
-    // SK + LLA set the PinMux so EPWM2B is used instead of GPIO3
+    // Exercise 2: set the PinMux so EPWM2B is used instead of GPIO3 (mux index 1)
     GPIO_SetupPinMux(3, GPIO_MUX_CPU1, 1); //GPIO PinName, CPU, Mux Index
 
-    // SK + LLA set the PinMux so EPWM8A is used instead of GPIO14
+    // Exercise 3: set the PinMux so EPWM8A is used instead of GPIO14 (mux index 1)
     GPIO_SetupPinMux(14, GPIO_MUX_CPU1, 1); //GPIO PinName, CPU, Mux Index
 
-    // SK + LLA set the PinMux so EPWM8B is used instead of GPIO15
+    // Exercise 3: set the PinMux so EPWM8B is used instead of GPIO15 (mux index 1)
     GPIO_SetupPinMux(15, GPIO_MUX_CPU1, 1); //GPIO PinName, CPU, Mux Index
 
-    // SK + LLA set the PinMux so EPWM9A is used instead of GPIO16
+    // Exercise 4: set the PinMux so EPWM9A is used instead of GPIO16 (mux index 5)
     GPIO_SetupPinMux(16, GPIO_MUX_CPU1, 5); //GPIO PinName, CPU, Mux Index
 
+    // Exercise 1 (code given in the lab): disable the pull-up resistors on the PWM output pins to save power
     EALLOW; // Below are protected registers
     GpioCtrlRegs.GPAPUD.bit.GPIO2 = 1; // For EPWM2A
     GpioCtrlRegs.GPAPUD.bit.GPIO3 = 1; // For EPWM2B
@@ -391,7 +421,7 @@ void main(void)
     PieCtrlRegs.PIEIER12.bit.INTx9 = 1;
 	
 	init_serialSCIC(&SerialC,115200);
-	init_serialSCID(&SerialD,115200);
+	init_serialSCID(&SerialD,115200); // UART oscilloscope demo SK + LLA: UARTD transmits on GPIO104 (see RXAINT_recv_ready in F28379dSerial.c)
     // Enable global Interrupts and higher priority real-time debug events
     EINT;  // Enable Global interrupt INTM
     ERTM;  // Enable Global realtime interrupt DBGM
@@ -438,7 +468,7 @@ __interrupt void cpu_timer0_isr(void)
 //    }
 
     if ((numTimer0calls%25) == 0) {
-        //displayLEDletter(LEDdisplaynum);
+        //displayLEDletter(LEDdisplaynum); // Exercise 1 SK + LLA: commented out so we can see LED1 dim and brighten
         LEDdisplaynum++;
         if (LEDdisplaynum == 0xFFFF) {  // prevent roll over exception
             LEDdisplaynum = 0;
@@ -463,12 +493,12 @@ __interrupt void cpu_timer1_isr(void)
         EPwm9Regs.TBPRD = songarray[song_index];
         song_index++;
     }
-    //end of song
-    else{   
-    //change this when array len reached then set GPIO16 to low 
+    //end of song: song_index stops at SONG_LENGTH so we never read past the end of songarray
+    else{
+    //switch GPIO16 from EPWM9A back to a GPIO and set it low so the buzzer does not make random noise
     GPIO_SetupPinMux(16, GPIO_MUX_CPU1, 0); //GPIO PinName, CPU, Mux Index
-    GPIO_SetupPinOptions(16, GPIO_OUTPUT, GPIO_PUSHPULL); // GPIO16 as an output SK + LLA
-    GpioDataRegs.GPACLEAR.bit.GPIO16 = 1; // set GPIO16 low so the buzzer is quiet SK + LLA
+    GPIO_SetupPinOptions(16, GPIO_OUTPUT, GPIO_PUSHPULL); //GPIO16 as an output
+    GpioDataRegs.GPACLEAR.bit.GPIO16 = 1; //set GPIO16 low so the buzzer is quiet
     }
     
     numTimer1calls++;
@@ -500,7 +530,7 @@ __interrupt void cpu_timer2_isr(void)
     //    }
     //}
 
-    // Exercise 2 SK + LLA: ramp the motor command -10 -> 10 -> -10 by 0.01 every 1ms
+    // Exercise 2 SK + LLA: ramp the motor command -10 -> 10 -> -10 by 0.01 every 1ms (replaced the Exercise 1 ramp above)
     if(updown_controleffort == 1){
         controleffort+=0.01;
         if(controleffort>=10.0){
@@ -515,7 +545,7 @@ __interrupt void cpu_timer2_isr(void)
             updown_controleffort = 1;
         }
     }
-    // Exercise 3 SK + LLA: ramp the servo angle -90 -> 90 -> -90 degrees by 0.01 every 1ms
+    // Exercise 3 SK + LLA: ramp the servo angle -90 -> 90 -> -90 degrees by 0.01 every 1ms (same up/down idea as Exercise 1)
     if(updown_angle == 1){
         angle+=0.01;
         if(angle>=90.0){
@@ -538,45 +568,47 @@ __interrupt void cpu_timer2_isr(void)
 
 
 // Exercise 2 SK + LLA: control effort -10..10 -> 0%..100% duty cycle (0 = 50% = motor stopped)
+// setEPWM2B flips the sign because the left motor is mounted opposite the right motor, so a positive
+// control effort drives both wheels forward (robot moves forward with the caster in the back)
 void setEPWM2A(float controleffort) {
-    //boundary conditions LLA
+    //saturate control effort to -10..10
     if (controleffort < -10.0) controleffort = -10.0;
     else if (controleffort > 10.0) controleffort = 10.0;
 
-    //scaling
+    //linearly scale -10..10 to 0..1 duty cycle
     float duty = (controleffort / 10.0) * 0.50 + 0.50;
 
-    EPwm2Regs.CMPA.bit.CMPA = duty*EPwm2Regs.TBPRD; //set duty cycle SK+LLA
+    EPwm2Regs.CMPA.bit.CMPA = duty*EPwm2Regs.TBPRD; //set duty cycle (float to int truncates)
 }
 void setEPWM2B(float controleffort) {
-    controleffort = -controleffort; //flips sign SK+LLA
-    //boundary conditions LLA
+    controleffort = -controleffort; //flip sign so the left motor spins the same way as the right
+    //saturate control effort to -10..10
     if (controleffort < -10.0) controleffort = -10.0;
     else if (controleffort > 10.0) controleffort = 10.0;
 
-    //scaling
+    //linearly scale -10..10 to 0..1 duty cycle
     float duty = (controleffort / 10.0) * 0.50 + 0.50;
 
-    EPwm2Regs.CMPB.bit.CMPB = duty*EPwm2Regs.TBPRD; //set duty cycle SK+LLA
+    EPwm2Regs.CMPB.bit.CMPB = duty*EPwm2Regs.TBPRD; //set duty cycle (float to int truncates)
 }
 
 // Exercise 3 SK + LLA: angle -90..90 degrees -> 4%..12% duty cycle (0 degrees = 8%)
 void setEPWM8A_RCServo(float angle){
-    //boundary conditions LLA
+    //saturate angle to -90..90 degrees
     if (angle < -90.0) angle = -90.0;
     else if (angle > 90.0) angle = 90.0;
 
-    //scaling
+    //linearly scale -90..90 degrees to 4%..12% duty cycle
     float duty = (angle / 90.0) * 0.04 + 0.08; //-90 -> 4%, 0 -> 8%, 90 -> 12%
-    EPwm8Regs.CMPA.bit.CMPA = duty*EPwm8Regs.TBPRD; //set duty cycle SK+LLA
+    EPwm8Regs.CMPA.bit.CMPA = duty*EPwm8Regs.TBPRD; //set duty cycle
 }
 
 void setEPWM8B_RCServo(float angle){
-    //boundary conditions LLA
+    //saturate angle to -90..90 degrees
     if (angle < -90.0) angle = -90.0;
     else if (angle > 90.0) angle = 90.0;
 
-    //scaling
+    //linearly scale -90..90 degrees to 4%..12% duty cycle
     float duty = (angle / 90.0) * 0.04 + 0.08; //-90 -> 4%, 0 -> 8%, 90 -> 12%
-    EPwm8Regs.CMPB.bit.CMPB = duty*EPwm8Regs.TBPRD; //set duty cycle SK+LLA
+    EPwm8Regs.CMPB.bit.CMPB = duty*EPwm8Regs.TBPRD; //set duty cycle
 }
