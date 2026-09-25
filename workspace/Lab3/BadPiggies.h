@@ -1,14 +1,5 @@
 // Exercise 4 SK + LLA: Bad Piggies main theme (measures 4-15 of the sheet music) for the buzzer on EPWM9A
 // Used instead of song.h (comment out #include "song.h" when using this file)
-//
-// TBPRD = ((50MHz / 2) / 2) / freq
-//   first /2: CLKDIV = 1 divides the 50MHz EPWM clock by 2
-//   second /2: ZRO toggles the pin, so one full square wave period takes two TBPRD cycles
-//
-// Key signature is 3 flats, so every B, E and A in the melody is flat.
-// CPU Timer 1 plays one array entry every 96.154ms (156 bpm, set in Lab3_main.c) and each entry is one sixteenth note:
-//   sixteenth = 1 entry, eighth = 2, dotted eighth = 3, quarter = 4, half = 8
-// Notes longer than a sixteenth end with one OFFNOTE entry so repeated and staccato notes sound separate.
 
 #define D4NOTE       ((uint16_t)(((50000000/2)/2)/293.66))
 #define E4FLATNOTE   ((uint16_t)(((50000000/2)/2)/311.13))

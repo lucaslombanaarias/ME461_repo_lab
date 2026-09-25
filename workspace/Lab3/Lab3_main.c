@@ -341,7 +341,7 @@ void main(void)
     EPwm9Regs.TBPRD = 2500; //set period to 50 milliseconds
     //EPwm9Regs.CMPA.bit.CMPA = 0; // A: Initially start the duty cycle at 0%. 
     EPwm9Regs.AQCTLA.bit.CAU = 0; //Week 2: do nothing when CMPA // Week 1: A: signal pin be cleared when the TBCTR register reaches the value in CMPA
-    EPwm9Regs.AQCTLA.bit.ZRO = 3; //Week 2: Toggle EPWMxA output CNT = 0// Week 1:// A: pin be set when the TBCTR register is zero
+    EPwm9Regs.AQCTLA.bit.ZRO = 3; //Week 2: Toggle EPWMxA output TBCTR = 0// Week 1:// A: pin be set when the TBCTR register is zero
     
 
     // SK + LLA set the PinMux so EPWM12A is used instead of GPIO22
