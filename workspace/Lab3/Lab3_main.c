@@ -24,6 +24,8 @@
 #define TWOPI       6.283185307179586476925286766559
 #define HALFPI      1.5707963267948966192313216916398
 // The Launchpad's CPU Frequency set to 200 you should not change this value
+
+//song array and notes
 #define LAUNCHPAD_CPU_FREQUENCY 200
 
 
@@ -47,6 +49,7 @@ int16_t updown_controleffort = 1; // increase/decrease flag for Reg2 (duty cycle
 int16_t updown_angle = 1; // increase/decrease flag for servo (duty cycle)
 float controleffort = -10.0;
 float angle = -90.0;
+int song_index = 0;
 
 void setEPWM2A(float controleffort);
 void setEPWM2B(float controleffort);
@@ -260,7 +263,7 @@ void main(void)
     // Configure CPU-Timer 0, 1, and 2 to interrupt every given period:
     // 200MHz CPU Freq,                       Period (in uSeconds)
     ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 10000);
-    ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 20000);
+    ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 125000); //125 milliseconds for song
     ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 1000); //1 milliseconds btw
 
     // Enable CpuTimer Interrupt bit TIE
@@ -330,12 +333,12 @@ void main(void)
     EPwm9Regs.TBCTL.bit.CTRMODE = 0; //setting count up mode SK + LLA
     EPwm9Regs.TBCTL.bit.FREE_SOFT = 3; //setting free soft to free run with =1x 
     EPwm9Regs.TBCTL.bit.PHSEN = 0; //disable phase loading
-    EPwm9Regs.TBCTL.bit.CLKDIV = 0; //clock divide 1
+    EPwm9Regs.TBCTL.bit.CLKDIV = 1; //divide by 2
     EPwm9Regs.TBCTR = 0; //set time base counter equal to 0
     EPwm9Regs.TBPRD = 2500; //set period to 50 milliseconds
-    EPwm9Regs.CMPA.bit.CMPA = 0; // A: Initially start the duty cycle at 0%. 
-    EPwm9Regs.AQCTLA.bit.CAU = 1; // A: signal pin be cleared when the TBCTR register reaches the value in CMPA
-    EPwm9Regs.AQCTLA.bit.ZRO = 2; // A: pin be set when the TBCTR register is zero
+    //EPwm9Regs.CMPA.bit.CMPA = 0; // A: Initially start the duty cycle at 0%. 
+    EPwm9Regs.AQCTLA.bit.CAU = 0; //Week 2: do nothing when CMPA // Week 1: A: signal pin be cleared when the TBCTR register reaches the value in CMPA
+    EPwm9Regs.AQCTLA.bit.ZRO = 3; //Week 2: Toggle EPWMxA output CNT = 0// Week 1:// A: pin be set when the TBCTR register is zero
     
 
     // SK + LLA set the PinMux so EPWM12A is used instead of GPIO22
@@ -448,7 +451,16 @@ __interrupt void cpu_timer0_isr(void)
 // cpu_timer1_isr - CPU Timer1 ISR
 __interrupt void cpu_timer1_isr(void)
 {
-		
+    if(song_index<SONG_LENGTH){
+        EPwm9Regs.TBPRD = songarray[song_index];
+        song_index++;
+    }
+    //end of song
+    else{   
+    //change this when array len reached then set GPIO16 to low 
+    GPIO_SetupPinMux(16, GPIO_MUX_CPU1, 0); //GPIO PinName, CPU, Mux Index
+    }
+    
     numTimer1calls++;
 }
 
