@@ -43,12 +43,15 @@ uint16_t UARTPrint = 0;
 uint16_t LEDdisplaynum = 0;
 
 //SK + LLA global variables
-int16_t updown = 1; // increase/decrease flag for CMPA (duty cycle)
+int16_t updown_controleffort = 1; // increase/decrease flag for Reg2 (duty cycle)
+int16_t updown_angle = 1; // increase/decrease flag for servo (duty cycle)
 float controleffort = -10.0;
+float angle = -90.0;
 
 void setEPWM2A(float controleffort);
 void setEPWM2B(float controleffort);
-
+void setEPWM8A_RCServo(float angle);
+void setEPWM8B_RCServo(float angle);
 
 void main(void)
 {
@@ -265,7 +268,7 @@ void main(void)
     CpuTimer1Regs.TCR.all = 0x4000;
     CpuTimer2Regs.TCR.all = 0x4000;
 
-	init_serialSCIA(&SerialA,115200);
+	init_serialSCIA(&SerialA,115200); //uncommented for UART oscillation SK+LLA
 
 
     //EPWM12A setup
@@ -280,7 +283,7 @@ void main(void)
     EPwm12Regs.TBCTR = 0; //set time base counter equal to 0
 
     //TBPRD SK + LLA
-    EPwm12Regs.TBPRD = 2500; //set period to 50 microseconds
+    EPwm12Regs.TBPRD = 2500; //set period to 50 milliseconds
     //CMPA SK + LLA
     EPwm12Regs.CMPA.bit.CMPA = 0; // Initially start the duty cycle at 0%. 
 
@@ -298,7 +301,7 @@ void main(void)
     EPwm2Regs.TBCTL.bit.PHSEN = 0; //disable phase loading
     EPwm2Regs.TBCTL.bit.CLKDIV = 0; //clock divide 1
     EPwm2Regs.TBCTR = 0; //set time base counter equal to 0
-    EPwm2Regs.TBPRD = 2500; //set period to 50 microseconds
+    EPwm2Regs.TBPRD = 2500; //set period to 50 milliseconds
     EPwm2Regs.CMPA.bit.CMPA = 0; // A: Initially start the duty cycle at 0%. 
     EPwm2Regs.CMPB.bit.CMPB = 0; // B: Initially start the duty cycle at 0%. 
     EPwm2Regs.AQCTLA.bit.CAU = 1; // A: signal pin be cleared when the TBCTR register reaches the value in CMPA
@@ -312,11 +315,11 @@ void main(void)
     EPwm8Regs.TBCTL.bit.CTRMODE = 0; //setting count up mode SK + LLA
     EPwm8Regs.TBCTL.bit.FREE_SOFT = 3; //setting free soft to free run with =1x 
     EPwm8Regs.TBCTL.bit.PHSEN = 0; //disable phase loading
-    EPwm8Regs.TBCTL.bit.CLKDIV = 0; //clock divide 1
+    EPwm8Regs.TBCTL.bit.CLKDIV = 4; //clock divide 16 (100 binary to hex is 4, is 16 decimal in table 15-22)
     EPwm8Regs.TBCTR = 0; //set time base counter equal to 0
-    EPwm8Regs.TBPRD = 2500; //set period to 50 microseconds
-    EPwm8Regs.CMPA.bit.CMPA = 0; // A: Initially start the duty cycle at 0%. 
-    EPwm8Regs.CMPB.bit.CMPB = 0; // B: Initially start the duty cycle at 0%. 
+    EPwm8Regs.TBPRD = 62500; //set period to uh idk figure this out later 20 milliseconds = 50Hz
+    EPwm8Regs.CMPA.bit.CMPA = 0.08*EPwm8Regs.TBPRD; //set duty cycle to 8% which is 0 degrees SK+LLA
+    EPwm8Regs.CMPB.bit.CMPB = 0.08*EPwm8Regs.TBPRD; //set duty cycle to 8% which is 0 degrees SK+LLA
     EPwm8Regs.AQCTLA.bit.CAU = 1; // A: signal pin be cleared when the TBCTR register reaches the value in CMPA
     EPwm8Regs.AQCTLB.bit.CBU = 1; // B: signal pin be cleared when the TBCTR register reaches the value in CMPB
     EPwm8Regs.AQCTLA.bit.ZRO = 2; // A: pin be set when the TBCTR register is zero
@@ -329,7 +332,7 @@ void main(void)
     EPwm9Regs.TBCTL.bit.PHSEN = 0; //disable phase loading
     EPwm9Regs.TBCTL.bit.CLKDIV = 0; //clock divide 1
     EPwm9Regs.TBCTR = 0; //set time base counter equal to 0
-    EPwm9Regs.TBPRD = 2500; //set period to 50 microseconds
+    EPwm9Regs.TBPRD = 2500; //set period to 50 milliseconds
     EPwm9Regs.CMPA.bit.CMPA = 0; // A: Initially start the duty cycle at 0%. 
     EPwm9Regs.AQCTLA.bit.CAU = 1; // A: signal pin be cleared when the TBCTR register reaches the value in CMPA
     EPwm9Regs.AQCTLA.bit.ZRO = 2; // A: pin be set when the TBCTR register is zero
@@ -460,12 +463,13 @@ __interrupt void cpu_timer2_isr(void)
 	if ((numTimer2calls % 400)== 0) {
 		UARTPrint = 1;
     }
-    if(updown == 1){
-        //EPwm12Regs.CMPA.bit.CMPA++; //Exercise 1 LLA + SK 
+    //motor updown
+    if(updown_controleffort == 1){
+        //EPwm12Regs.CMPA.bit.CMPA++; //Exercise 1 LLA + SK //also angle used to be controleffort
         controleffort+=0.01;
         if(controleffort>=10.0){ //used to be EPwm12Regs.CMPA.bit.CMPA == EPwm12Regs.TBPRD
             controleffort = 10.0;
-            updown = 0;
+            updown_controleffort = 0;
         }
     }
     else{
@@ -473,11 +477,30 @@ __interrupt void cpu_timer2_isr(void)
         controleffort-=0.01;
         if(controleffort<=-10.0){ //used to be EPwm12Regs.CMPA.bit.CMPA == 0 ; LLA
             controleffort = -10.0;
-            updown = 1;
+            updown_controleffort = 1;
+        }
+    }
+    //servp updown
+    if(updown_angle == 1){
+        //EPwm12Regs.CMPA.bit.CMPA++; 
+        angle+=0.01;
+        if(angle>=90.0){ //used to be EPwm12Regs.CMPA.bit.CMPA == EPwm12Regs.TBPRD
+            angle = 90.0;
+            updown_angle = 0;
+        }
+    }
+    else{
+        //EPwm12Regs.CMPA.bit.CMPA--; //Exercise 1 LLA + SK 
+        angle-=0.01;
+        if(angle<=-90.0){ //used to be EPwm12Regs.CMPA.bit.CMPA == 0 ; LLA
+            angle = -90.0;
+            updown_angle = 1;
         }
     }
     setEPWM2A(controleffort);
     setEPWM2B(controleffort);
+    setEPWM8B_RCServo(angle);
+    setEPWM8A_RCServo(angle);
 }
 
 
@@ -501,4 +524,24 @@ void setEPWM2B(float controleffort) {
     float duty = (controleffort / 10.0) * 0.50 + 0.50;
 
     EPwm2Regs.CMPB.bit.CMPB = duty*EPwm2Regs.TBPRD; //set duty cycle SK+LLA
+}
+
+void setEPWM8A_RCServo(float angle){
+    //boundary conditions LLA
+    if (angle < -90.0) angle = -90.0;
+    else if (angle > 90.0) angle = 90.0;
+
+    //scaling
+    float duty = (angle / 100.0) * (0.4/9.0) + 0.08; //0.9x+0.08=0.12 -> x=0.4/9.0
+    EPwm8Regs.CMPA.bit.CMPA = duty*EPwm8Regs.TBPRD; //set duty cycle SK+LLA
+}
+
+void setEPWM8B_RCServo(float angle){
+    //boundary conditions LLA
+    if (angle < -90.0) angle = -90.0;
+    else if (angle > 90.0) angle = 90.0;
+
+    //scaling
+    float duty = (angle / 100.0) * (0.4/9.0) + 0.08; //0.9x+0.08=0.12 -> x=0.4/9.0
+    EPwm8Regs.CMPB.bit.CMPB = duty*EPwm8Regs.TBPRD; //set duty cycle SK+LLA
 }
