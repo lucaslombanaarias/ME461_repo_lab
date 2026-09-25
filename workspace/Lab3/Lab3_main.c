@@ -264,7 +264,9 @@ void main(void)
     // Configure CPU-Timer 0, 1, and 2 to interrupt every given period:
     // 200MHz CPU Freq,                       Period (in uSeconds)
     ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 10000);
-    ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 125000); //125 milliseconds for song
+    // Exercise 4 SK + LLA: each song array entry is one sixteenth note. The sheet music tempo is 156 quarter notes per minute,
+    // so one sixteenth = 60s / 156 / 4 = 96.154 ms. 125 ms (the lab default) would play the song slower at 120 bpm.
+    ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 96154); //96.154 milliseconds per sixteenth note for Bad Piggies at 156 bpm
     ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 1000); //1 milliseconds btw
 
     // Enable CpuTimer Interrupt bit TIE

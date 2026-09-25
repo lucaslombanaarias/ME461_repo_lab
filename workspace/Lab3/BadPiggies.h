@@ -6,7 +6,7 @@
 //   second /2: ZRO toggles the pin, so one full square wave period takes two TBPRD cycles
 //
 // Key signature is 3 flats, so every B, E and A in the melody is flat.
-// CPU Timer 1 plays one array entry every 125ms and each entry is one sixteenth note:
+// CPU Timer 1 plays one array entry every 96.154ms (156 bpm, set in Lab3_main.c) and each entry is one sixteenth note:
 //   sixteenth = 1 entry, eighth = 2, dotted eighth = 3, quarter = 4, half = 8
 // Notes longer than a sixteenth end with one OFFNOTE entry so repeated and staccato notes sound separate.
 
