@@ -16,7 +16,8 @@
 #include "device.h"
 #include "F28379dSerial.h"
 #include "LEDPatterns.h"
-#include "song.h"
+//#include "song.h" // Exercise 4: replaced by our own song SK + LLA
+#include "BadPiggies.h" // Exercise 4: Bad Piggies theme SK + LLA
 #include "dsp.h"
 #include "fpu32/fpu_rfft.h"
 
@@ -459,6 +460,8 @@ __interrupt void cpu_timer1_isr(void)
     else{   
     //change this when array len reached then set GPIO16 to low 
     GPIO_SetupPinMux(16, GPIO_MUX_CPU1, 0); //GPIO PinName, CPU, Mux Index
+    GPIO_SetupPinOptions(16, GPIO_OUTPUT, GPIO_PUSHPULL); // GPIO16 as an output SK + LLA
+    GpioDataRegs.GPACLEAR.bit.GPIO16 = 1; // set GPIO16 low so the buzzer is quiet SK + LLA
     }
     
     numTimer1calls++;
