@@ -36,6 +36,15 @@
                 "name": "Lab3",
                 "resourceId": "/Lab3"
             }
+        },
+        {
+            "name": "LAB4",
+            "type": "ccs-debug",
+            "request": "launch",
+            "projectInfo": {
+                "name": "LAB4",
+                "resourceId": "/LAB4"
+            }
         }
     ]
 }
