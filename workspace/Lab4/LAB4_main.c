@@ -47,6 +47,12 @@ int16_t adcd0result;
 int16_t adcd1result;
 int32_t adcd1count;
 
+float input_D0voltage;
+int16_t adca0result;
+int16_t adca1result;
+int32_t adcacount;
+
+//old code for ex2
 //xk is the current ADC reading, xk_1 is the ADC reading one millisecond ago, xk_2 two milliseconds ago,etc
 float xk = 0;
 float xk_1 = 0;
@@ -58,15 +64,17 @@ float xk_array[5] = {0,0,0,0,0};
 
 //yk is the filtered value
 float yk = 0;
+float yk0 = 0;
+float yk1 = 0;
 //b is the filter coefficients
 //float b[5] = {0.2,0.2,0.2,0.2,0.2}; // 0.2 is 1/5th therefore a 5 point average
-float b[5]={	3.3833240118424500e-02,
+/*float b[5]={	3.3833240118424500e-02,
 	2.4012702387971546e-01,
 	4.5207947200372001e-01,
 	2.4012702387971546e-01,
 	3.3833240118424500e-02};
-
-/*float b[22] = {-4.3821884069440866e-04,
+*/
+float b[22] = {-4.3821884069440866e-04,
 	6.0807670026235064e-04,
 	3.1406253912868204e-03,
 	8.7768009786225315e-03,
@@ -88,7 +96,12 @@ float b[5]={	3.3833240118424500e-02,
 	3.1406253912868204e-03,
 	6.0807670026235064e-04,
 	-4.3821884069440866e-04};  //from matlab
-*/
+
+float xk0 = 0;
+float xk1 = 0;
+float xk0_array[22] = {0};
+float xk1_array[22] = {0};
+
 
 //This function sets DACA to the voltage between 0.0V and 3.0V passed to this function.
 //If outside 0.0V to 3.0V the output is saturated at 0.0V to 3.0V
@@ -136,7 +149,7 @@ __interrupt void ADCD_ISR (void) {
 }
 */
 
-//EX 2 code
+//EX 2 interrrupt code
 //adcd1 pie interrupt
 __interrupt void ADCD_ISR (void) {
     adcd0result = AdcdResultRegs.ADCRESULT0;
@@ -149,11 +162,11 @@ __interrupt void ADCD_ISR (void) {
 
     xk_array[0] = xk;
     yk = 0;
-    for (int i =0; i<=4;i++){
+    for (int i =0; i<=21;i++){
         yk += b[i]*xk_array[i];
     }
 
-    for (int i =4; i>0;i--){
+    for (int i =21; i>0;i--){
         xk_array[i] = xk_array[i-1];
     }
     // Here write yk to DACA channel
@@ -162,9 +175,46 @@ __interrupt void ADCD_ISR (void) {
     adcd1count++;
     // Print ADCIND0’s voltage value to Tera Term every 100ms
     if (adcd1count % 100 == 0) {
-			UARTPrint = 1;
+			//UARTPrint = 1; //ex2
     }    
     AdcdRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //clear interrupt flag
+    PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
+}
+
+//EX 3 code for interrupt
+//adca1 pie interrupt
+__interrupt void ADCA_ISR (void) {
+    adca0result = AdcaResultRegs.ADCRESULT0;
+    adca1result = AdcaResultRegs.ADCRESULT1;
+    // Here covert ADCIND0, ADCIND1 to volts
+    xk0 = adca0result* (3.0/4096.0);
+    xk1 = adca1result* (3.0/4096.0);
+
+    xk0_array[0] = xk0;
+    xk1_array[0] = xk1;
+
+    yk0 = 0;
+    yk1 = 0;
+    for (int i =0; i<=21;i++){
+        yk0 += b[i]*xk0_array[i];
+        yk1 += b[i]*xk1_array[i];
+    }
+
+    for (int i =21; i>0;i--){
+        xk0_array[i] = xk0_array[i-1];
+        xk1_array[i] = xk1_array[i-1];
+    }
+
+    // Here write yk to DACA channel
+    setDACA(yk0);
+    setDACA(yk1);
+    // Print ADCIND0 and ADCIND1’s voltage value to Tera Term every 100ms
+    adcacount++;
+    // Print ADCIND0’s voltage value to Tera Term every 100ms
+    if (adcacount % 100 == 0) {
+			UARTPrint = 1;
+    }     
+    AdcaRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
 }
 
@@ -364,6 +414,7 @@ void main(void)
     PieVectTable.SCIC_TX_INT = &TXCINT_data_sent;
     PieVectTable.SCID_TX_INT = &TXDINT_data_sent;
     PieVectTable.ADCD1_INT = &ADCD_ISR;
+    PieVectTable.ADCA1_INT = &ADCA_ISR;
     PieVectTable.EMIF_ERROR_INT = &SWI_isr;
     EDIS;    // This is needed to disable write to EALLOW protected registers
 
@@ -424,16 +475,17 @@ void main(void)
     DELAY_US(1000);
     //Select the channels to convert and end of conversion flag
     //Many statements commented out, To be used when using ADCA or ADCB.    ME 461 4
-    //ADCA
-    //AdcaRegs.ADCSOC0CTL.bit.CHSEL = ???; //SOC0 will convert Channel you choose Does not have to    be A0
-    //AdcaRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    //AdcaRegs.ADCSOC0CTL.bit.TRIGSEL = ???;// EPWM5 ADCSOCA or another trigger you choose will    trigger SOC0
-    //AdcaRegs.ADCSOC1CTL.bit.CHSEL = ???; //SOC1 will convert Channel you choose Does not have to    be A1
-    //AdcaRegs.ADCSOC1CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    //AdcaRegs.ADCSOC1CTL.bit.TRIGSEL = ???;// EPWM5 ADCSOCA or another trigger you choose will    trigger SOC1
-    //AdcaRegs.ADCINTSEL1N2.bit.INT1SEL = ???; //set to last SOC that is converted and it will set    INT1 flag ADCA1
-    //AdcaRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
-    //AdcaRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
+    //ADCA (EX 3)
+    AdcaRegs.ADCSOC0CTL.bit.CHSEL = 2; //SOC0 will convert Channel you choose Does not have to    be A2
+    AdcaRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
+    AdcaRegs.ADCSOC0CTL.bit.TRIGSEL = 0x0D;// EPWM5 ADCSOCA or another trigger you choose will    trigger SOC0
+    AdcaRegs.ADCSOC1CTL.bit.CHSEL = 3; //SOC1 will convert Channel you choose Does not have to    be A3
+    AdcaRegs.ADCSOC1CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
+    AdcaRegs.ADCSOC1CTL.bit.TRIGSEL =  0x0D;// EPWM5 ADCSOCA or another trigger you choose will    trigger SOC1
+    AdcaRegs.ADCINTSEL1N2.bit.INT1SEL = 1; //set to last SOC that is converted and it will set    INT1 flag ADCA1
+    AdcaRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
+    AdcaRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
+
     //ADCB
     //AdcbRegs.ADCSOC0CTL.bit.CHSEL = ???; //SOC0 will convert Channel you choose Does not have to    be B0
     //AdcbRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
@@ -450,22 +502,25 @@ void main(void)
     //AdcbRegs.ADCINTSEL1N2.bit.INT1SEL = ???; //set to last SOC that is converted and it will set    INT1 flag ADCB1
     //AdcbRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
     //AdcbRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
-    //ADCD
-    AdcdRegs.ADCSOC0CTL.bit.CHSEL = 0; // set SOC0 to convert pin D0
-    AdcdRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    AdcdRegs.ADCSOC0CTL.bit.TRIGSEL = 0x0D; // EPWM5 ADCSOCA will trigger SOC0  //0D is 13 in hex to dec
-    AdcdRegs.ADCSOC1CTL.bit.CHSEL = 1; //set SOC1 to convert pin D1
-    AdcdRegs.ADCSOC1CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    AdcdRegs.ADCSOC1CTL.bit.TRIGSEL = 0x0D; // EPWM5 ADCSOCA will trigger SOC1
+    //ADCD (from ex1)
+    // AdcdRegs.ADCSOC0CTL.bit.CHSEL = 0; // set SOC0 to convert pin D0
+    // AdcdRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
+    // AdcdRegs.ADCSOC0CTL.bit.TRIGSEL = 0x0D; // EPWM5 ADCSOCA will trigger SOC0  //0D is 13 in hex to dec
+    // AdcdRegs.ADCSOC1CTL.bit.CHSEL = 1; //set SOC1 to convert pin D1
+    // AdcdRegs.ADCSOC1CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
+    // AdcdRegs.ADCSOC1CTL.bit.TRIGSEL = 0x0D; // EPWM5 ADCSOCA will trigger SOC1
+
+    //this gap we left commented for ex 1
     //AdcdRegs.ADCSOC2CTL.bit.CHSEL = ???; //set SOC2 to convert pin D2
     //AdcdRegs.ADCSOC2CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
     //AdcdRegs.ADCSOC2CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA will trigger SOC2
     //AdcdRegs.ADCSOC3CTL.bit.CHSEL = ???; //set SOC3 to convert pin D3
     //AdcdRegs.ADCSOC3CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
     //AdcdRegs.ADCSOC3CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA will trigger SOC3
-    AdcdRegs.ADCINTSEL1N2.bit.INT1SEL = 1; //set to SOC1, the last converted, and it will set INT1 flag ADCD1
-    AdcdRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
-    AdcdRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
+
+    // AdcdRegs.ADCINTSEL1N2.bit.INT1SEL = 1; //set to SOC1, the last converted, and it will set INT1 flag ADCD1
+    // AdcdRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
+    // AdcdRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
     EDIS;
 
     // Enable DACA and DACB outputs
@@ -495,6 +550,10 @@ void main(void)
 	
     PieCtrlRegs.PIEIER1.bit.INTx6 = 1;
 
+    //this is interrupt number for ADCA from table 3-2 PIE channel mapping
+    PieCtrlRegs.PIEIER1.bit.INTx1 = 1;
+
+
 	init_serialSCIC(&SerialC,115200);
 	init_serialSCID(&SerialD,115200);
     // Enable global Interrupts and higher priority real-time debug events
@@ -507,7 +566,8 @@ void main(void)
     {
         if (UARTPrint == 1 ) {
 			//serial_printf(&SerialA,"Num Timer2:%ld Num SerialRX: %ld\r\n",numTimer2calls,numRXA);
-            serial_printf(&SerialA,"ADCIND0 voltage :", input_D0voltage);
+            //serial_printf(&SerialA,"ADCIND0 voltage :", input_D0voltage); //ex 1 code
+            serial_printf(&SerialA,"ADCIND0 voltage : %.3f ADCIND1 voltage : %.3f\r\n", xk0 , xk1);
             UARTPrint = 0;
         }
     }
