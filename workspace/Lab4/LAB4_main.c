@@ -47,10 +47,15 @@ int16_t adcd0result;
 int16_t adcd1result;
 int32_t adcd1count;
 
-float input_D0voltage;
 int16_t adca0result;
 int16_t adca1result;
 int32_t adcacount;
+
+int16_t adcbresult;
+int32_t adcbcount;
+
+int16_t adcbpresult;
+int32_t adcbpcount;
 
 //old code for ex2
 //xk is the current ADC reading, xk_1 is the ADC reading one millisecond ago, xk_2 two milliseconds ago,etc
@@ -74,6 +79,7 @@ float yk1 = 0;
 	2.4012702387971546e-01,
 	3.3833240118424500e-02};
 */
+/*
 float b[22] = {-4.3821884069440866e-04,
 	6.0807670026235064e-04,
 	3.1406253912868204e-03,
@@ -96,12 +102,157 @@ float b[22] = {-4.3821884069440866e-04,
 	3.1406253912868204e-03,
 	6.0807670026235064e-04,
 	-4.3821884069440866e-04};  //from matlab
+*/
 
+float b1[32]={	-6.3046914864397781e-04,
+	-1.8185681242784432e-03,
+	-2.5619416124584835e-03,
+	-1.5874939943956356e-03,
+	2.3695126689747283e-03,
+	8.3324969783531745e-03,
+	1.1803612855040628e-02,
+	6.7592967793297116e-03,
+	-9.1745119977290276e-03,
+	-2.9730906886035854e-02,
+	-3.9816452266421658e-02,
+	-2.2301647638687885e-02,
+	3.1027965907247091e-02,
+	1.1114350049251466e-01,
+	1.9245540210070616e-01,
+	2.4373020388648489e-01,
+	2.4373020388648489e-01,
+	1.9245540210070616e-01,
+	1.1114350049251466e-01,
+	3.1027965907247091e-02,
+	-2.2301647638687885e-02,
+	-3.9816452266421658e-02,
+	-2.9730906886035854e-02,
+	-9.1745119977290276e-03,
+	6.7592967793297116e-03,
+	1.1803612855040628e-02,
+	8.3324969783531745e-03,
+	2.3695126689747283e-03,
+	-1.5874939943956356e-03,
+	-2.5619416124584835e-03,
+	-1.8185681242784432e-03,
+	-6.3046914864397781e-04};
+
+//band pass filter coefficients
+float b[101]={	2.0089131384901189e-03,
+	6.4032873499578257e-04,
+	-1.7662310132503232e-03,
+	-1.8966231855838305e-03,
+	7.9038298787437351e-04,
+	2.8250866960543805e-03,
+	9.7274726769560401e-04,
+	-2.8535932093218877e-03,
+	-3.2069079180517862e-03,
+	1.3777460739363854e-03,
+	5.0108857805228751e-03,
+	1.7369488778204024e-03,
+	-5.0869489066624621e-03,
+	-5.6717260737981379e-03,
+	2.4066077632725344e-03,
+	8.6179538038498836e-03,
+	2.9352017836365091e-03,
+	-8.4357135384937314e-03,
+	-9.2235281203422257e-03,
+	3.8369713729420694e-03,
+	1.3470983718227265e-02,
+	4.4992711557421830e-03,
+	-1.2684979985041105e-02,
+	-1.3611937750688198e-02,
+	5.5600514925786852e-03,
+	1.9176967391055025e-02,
+	6.2956283333651299e-03,
+	-1.7455271677881138e-02,
+	-1.8429536833842460e-02,
+	7.4103785848253292e-03,
+	2.5171457314971449e-02,
+	8.1418571044648627e-03,
+	-2.2250769713411951e-02,
+	-2.3165078063428900e-02,
+	9.1879041586406633e-03,
+	3.0795414085640446e-02,
+	9.8318928762857975e-03,
+	-2.6528873794684955e-02,
+	-2.7276081156801468e-02,
+	1.0686709091186502e-02,
+	3.5390668308456476e-02,
+	1.1166118673320269e-02,
+	-2.9780034614308674e-02,
+	-3.0269173855075885e-02,
+	1.1725680290077495e-02,
+	3.8398491060813118e-02,
+	1.1981403290429392e-02,
+	-3.1604759414221806e-02,
+	-3.1774940699058347e-02,
+	1.2176082500102332e-02,
+	3.9444917234878495e-02,
+	1.2176082500102332e-02,
+	-3.1774940699058347e-02,
+	-3.1604759414221806e-02,
+	1.1981403290429392e-02,
+	3.8398491060813118e-02,
+	1.1725680290077495e-02,
+	-3.0269173855075885e-02,
+	-2.9780034614308674e-02,
+	1.1166118673320269e-02,
+	3.5390668308456476e-02,
+	1.0686709091186502e-02,
+	-2.7276081156801468e-02,
+	-2.6528873794684955e-02,
+	9.8318928762857975e-03,
+	3.0795414085640446e-02,
+	9.1879041586406633e-03,
+	-2.3165078063428900e-02,
+	-2.2250769713411951e-02,
+	8.1418571044648627e-03,
+	2.5171457314971449e-02,
+	7.4103785848253292e-03,
+	-1.8429536833842460e-02,
+	-1.7455271677881138e-02,
+	6.2956283333651299e-03,
+	1.9176967391055025e-02,
+	5.5600514925786852e-03,
+	-1.3611937750688198e-02,
+	-1.2684979985041105e-02,
+	4.4992711557421830e-03,
+	1.3470983718227265e-02,
+	3.8369713729420694e-03,
+	-9.2235281203422257e-03,
+	-8.4357135384937314e-03,
+	2.9352017836365091e-03,
+	8.6179538038498836e-03,
+	2.4066077632725344e-03,
+	-5.6717260737981379e-03,
+	-5.0869489066624621e-03,
+	1.7369488778204024e-03,
+	5.0108857805228751e-03,
+	1.3777460739363854e-03,
+	-3.2069079180517862e-03,
+	-2.8535932093218877e-03,
+	9.7274726769560401e-04,
+	2.8250866960543805e-03,
+	7.9038298787437351e-04,
+	-1.8966231855838305e-03,
+	-1.7662310132503232e-03,
+	6.4032873499578257e-04,
+	2.0089131384901189e-03};
+//ex3 
 float xk0 = 0;
 float xk1 = 0;
 float xk0_array[22] = {0};
 float xk1_array[22] = {0};
 
+//ex4
+float xkb = 0;
+float xkb_array[32] = {0};
+float ykb = 0;
+//ex4 bp
+float xkbp = 0;
+float xkbp_array[101] = {0};
+float ykbp = 0;
 
 //This function sets DACA to the voltage between 0.0V and 3.0V passed to this function.
 //If outside 0.0V to 3.0V the output is saturated at 0.0V to 3.0V
@@ -170,7 +321,7 @@ __interrupt void ADCD_ISR (void) {
         xk_array[i] = xk_array[i-1];
     }
     // Here write yk to DACA channel
-    setDACA(yk);
+    // setDACA(yk);
     // Print ADCIND0 and ADCIND1’s voltage value to Tera Term every 100ms
     adcd1count++;
     // Print ADCIND0’s voltage value to Tera Term every 100ms
@@ -206,8 +357,8 @@ __interrupt void ADCA_ISR (void) {
     }
 
     // Here write yk to DACA channel
-    setDACA(yk0);
-    setDACA(yk1);
+    // setDACA(yk0);
+    // setDACA(yk1);
     // Print ADCIND0 and ADCIND1’s voltage value to Tera Term every 100ms
     adcacount++;
     // Print ADCIND0’s voltage value to Tera Term every 100ms
@@ -216,6 +367,72 @@ __interrupt void ADCA_ISR (void) {
     }     
     AdcaRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
+}
+
+
+//EX 4 code for interrupt
+//adcb pie interrupt
+// __interrupt void ADCB_ISR (void) {
+//     GpioDataRegs.GPBSET.bit.GPIO52 = 1;
+//     adcbresult = AdcbResultRegs.ADCRESULT0;
+//     // Here covert ADCIND0, ADCIND1 to volts
+//     xkb = adcbresult* (3.0/4096.0);
+
+//     xkb_array[0] = xkb;
+
+//     ykb = 0;
+//     for (int i =0; i<=31;i++){
+//         ykb += b1[i]*xkb_array[i];
+//     }
+
+//     for (int i = 31; i>0;i--){
+//         xkb_array[i] = xkb_array[i-1];
+//     }
+
+//     // Here write yk to DACA channel
+//     //setDACA(ykb);
+//     // Print ADCIND0 and ADCIND1’s voltage value to Tera Term every 100ms
+//     adcbcount++;
+//     // Print ADCIND0’s voltage value to Tera Term every 100ms
+//     if (adcbcount % 100 == 0) {
+// 			//UARTPrint = 1;
+//     }     
+//     AdcbRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //clear interrupt flag
+//     PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
+//     GpioDataRegs.GPBCLEAR.bit.GPIO52 = 1;
+// }
+
+//EX 4 code for interrupt
+//adcb pie interrupt
+//band pass filter
+__interrupt void ADCB_ISR (void) {
+    GpioDataRegs.GPBSET.bit.GPIO52 = 1;
+    adcbpresult = AdcbResultRegs.ADCRESULT0;
+    // Here covert ADCIND0, ADCIND1 to volts
+    xkbp = adcbpresult* (3.0/4096.0);
+
+    xkbp_array[0] = xkbp;
+
+    ykbp = 0;
+    for (int i =0; i<=100;i++){
+        ykbp += b[i]*xkbp_array[i];
+    }
+
+    for (int i = 100; i>0;i--){
+        xkbp_array[i] = xkbp_array[i-1];
+    }
+
+    // Here write yk to DACA channel
+    setDACA(ykbp+1.5);
+    // Print ADCIND0 and ADCIND1’s voltage value to Tera Term every 100ms
+    adcbpcount++;
+    // Print ADCIND0’s voltage value to Tera Term every 100ms
+    if (adcbpcount % 100 == 0) {
+			UARTPrint = 1;
+    }     
+    AdcbRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //clear interrupt flag
+    PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
+    GpioDataRegs.GPBCLEAR.bit.GPIO52 = 1;
 }
 
 void main(void)
@@ -377,6 +594,11 @@ void main(void)
     GPIO_SetupPinOptions(8, GPIO_INPUT, GPIO_PULLUP);
 
 
+	//Logic Computation Time Measuring Jawn
+    GPIO_SetupPinMux(52, GPIO_MUX_CPU1, 0);
+    GPIO_SetupPinOptions(52, GPIO_OUTPUT, GPIO_PUSHPULL);
+
+
     // Clear all interrupts and initialize PIE vector table:
     // Disable CPU interrupts
     DINT;
@@ -415,6 +637,7 @@ void main(void)
     PieVectTable.SCID_TX_INT = &TXDINT_data_sent;
     PieVectTable.ADCD1_INT = &ADCD_ISR;
     PieVectTable.ADCA1_INT = &ADCA_ISR;
+    PieVectTable.ADCB1_INT = &ADCB_ISR;
     PieVectTable.EMIF_ERROR_INT = &SWI_isr;
     EDIS;    // This is needed to disable write to EALLOW protected registers
 
@@ -449,6 +672,22 @@ void main(void)
     // Notice here that we are not setting CMPA or CMPB because we are not using the PWM signal
     EPwm5Regs.ETSEL.bit.SOCAEN = 1; //enable SOCA
     EPwm5Regs.TBCTL.bit.CTRMODE = 0; //unfreeze, and enter up count mode
+    EDIS;
+
+    //EX 4 EPWM 7 Setup
+       EALLOW;
+    EPwm7Regs.ETSEL.bit.SOCAEN = 0; // Disable SOC on A group
+    EPwm7Regs.TBCTL.bit.CTRMODE = 3; // freeze counter
+    EPwm7Regs.ETSEL.bit.SOCASEL = 2; // Select Event when counter equal to PRD
+    EPwm7Regs.ETPS.bit.SOCAPRD = 1; // Generate pulse on 1st event (“pulse” is the same as “trigger”)
+    EPwm7Regs.TBCTR = 0x0; // Clear counter
+    EPwm7Regs.TBPHS.bit.TBPHS = 0x0000; // Phase is 0
+    EPwm7Regs.TBCTL.bit.PHSEN = 0; // Disable phase loading
+    EPwm7Regs.TBCTL.bit.CLKDIV = 0; // divide by 1 50Mhz Clock
+    EPwm7Regs.TBPRD = 5000; // Set Period to 10000 Hz / (used to be 0.25 ms) sample. Input clock is 50MHz. 
+    // Notice here that we are not setting CMPA or CMPB because we are not using the PWM signal
+    EPwm7Regs.ETSEL.bit.SOCAEN = 1; //enable SOCA
+    EPwm7Regs.TBCTL.bit.CTRMODE = 0; //unfreeze, and enter up count mode
     EDIS;
 
     EALLOW;
@@ -486,22 +725,23 @@ void main(void)
     AdcaRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
     AdcaRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
 
-    //ADCB
-    //AdcbRegs.ADCSOC0CTL.bit.CHSEL = ???; //SOC0 will convert Channel you choose Does not have to    be B0
-    //AdcbRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    //AdcbRegs.ADCSOC0CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA or another trigger you choose will    trigger SOC0
-    //AdcbRegs.ADCSOC1CTL.bit.CHSEL = ???; //SOC1 will convert Channel you choose Does not have to    be B1
-    //AdcbRegs.ADCSOC1CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    //AdcbRegs.ADCSOC1CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA or another trigger you choose will    trigger SOC1
-    //AdcbRegs.ADCSOC2CTL.bit.CHSEL = ???; //SOC2 will convert Channel you choose Does not have to    be B2
-    //AdcbRegs.ADCSOC2CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    //AdcbRegs.ADCSOC2CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA or another trigger you choose will    trigger SOC2
-    //AdcbRegs.ADCSOC3CTL.bit.CHSEL = ???; //SOC3 will convert Channel you choose Does not have to    be B3
-    //AdcbRegs.ADCSOC3CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    //AdcbRegs.ADCSOC3CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA or another trigger you choose will    trigger SOC3
-    //AdcbRegs.ADCINTSEL1N2.bit.INT1SEL = ???; //set to last SOC that is converted and it will set    INT1 flag ADCB1
-    //AdcbRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
-    //AdcbRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
+    //ADCB (EX 4)
+    AdcbRegs.ADCSOC0CTL.bit.CHSEL = 4; //SOC0 will convert Channel you choose Does not have to    be B4
+    AdcbRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
+    AdcbRegs.ADCSOC0CTL.bit.TRIGSEL = 0x11; // EPWM7 ADCSOCA or another trigger you choose will    trigger SOC0
+    // AdcbRegs.ADCSOC1CTL.bit.CHSEL = ???; //SOC1 will convert Channel you choose Does not have to    be B1
+    // AdcbRegs.ADCSOC1CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
+    // AdcbRegs.ADCSOC1CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA or another trigger you choose will    trigger SOC1
+    // AdcbRegs.ADCSOC2CTL.bit.CHSEL = ???; //SOC2 will convert Channel you choose Does not have to    be B2
+    // AdcbRegs.ADCSOC2CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
+    // AdcbRegs.ADCSOC2CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA or another trigger you choose will    trigger SOC2
+    // AdcbRegs.ADCSOC3CTL.bit.CHSEL = ???; //SOC3 will convert Channel you choose Does not have to    be B3
+    // AdcbRegs.ADCSOC3CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
+    // AdcbRegs.ADCSOC3CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA or another trigger you choose will    trigger SOC3
+    AdcbRegs.ADCINTSEL1N2.bit.INT1SEL = 0; //set to last SOC that is converted and it will set    INT1 flag ADCB1
+    AdcbRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
+    AdcbRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
+
     //ADCD (from ex1)
     // AdcdRegs.ADCSOC0CTL.bit.CHSEL = 0; // set SOC0 to convert pin D0
     // AdcdRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
@@ -550,9 +790,11 @@ void main(void)
 	
     PieCtrlRegs.PIEIER1.bit.INTx6 = 1;
 
-    //this is interrupt number for ADCA from table 3-2 PIE channel mapping
+    //ADCA interrupt numher from table 3-2 PIE channel mapping
     PieCtrlRegs.PIEIER1.bit.INTx1 = 1;
 
+    //ADCB interrupt numher from table 3-2 PIE channel mapping
+    PieCtrlRegs.PIEIER1.bit.INTx2 = 1;
 
 	init_serialSCIC(&SerialC,115200);
 	init_serialSCID(&SerialD,115200);
