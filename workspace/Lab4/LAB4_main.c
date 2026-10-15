@@ -42,22 +42,27 @@ extern uint32_t numRXA;
 uint16_t UARTPrint = 0;
 uint16_t LEDdisplaynum = 0;
 
+// Exercise 1 LLA + SK: raw 12-bit ADCD results (0-4095) and ADCIND0 converted to volts
 float input_D0voltage;
 int16_t adcd0result;
 int16_t adcd1result;
-int32_t adcd1count;
+int32_t adcd1count; // our own count for the ADCD1 ISR, used to print every 100ms
 
+// Exercise 3 LLA + SK: raw ADCA results for the joystick (ADCINA2, ADCINA3) and ADCA1 ISR count
 int16_t adca0result;
 int16_t adca1result;
 int32_t adcacount;
 
+// Exercise 4 LLA + SK: microphone (ADCINB4) result and count for the low-pass version
 int16_t adcbresult;
 int32_t adcbcount;
 
+// Exercise 4 LLA + SK: microphone (ADCINB4) result and count for the band-pass version
 int16_t adcbpresult;
 int32_t adcbpcount;
 
-//old code for ex2
+// Exercise 2 LLA + SK: FIR filter states. The first version used separate past states xk_1...xk_4,
+// then we switched to xk_array so any order filter only needs a bigger array and a for loop.
 //xk is the current ADC reading, xk_1 is the ADC reading one millisecond ago, xk_2 two milliseconds ago,etc
 float xk = 0;
 float xk_1 = 0;
@@ -65,20 +70,24 @@ float xk_2 = 0;
 float xk_3 = 0;
 float xk_4 = 0;
 
-float xk_array[5] = {0,0,0,0,0};
+float xk_array[5] = {0,0,0,0,0}; // LLA + SK: xk_array[0] = newest sample, xk_array[i] = sample from i ms ago
 
-//yk is the filtered value
+//yk is the filtered value (Exercise 2), yk0 / yk1 are the filtered joystick values (Exercise 3)
 float yk = 0;
 float yk0 = 0;
 float yk1 = 0;
 //b is the filter coefficients
+// Exercise 2 LLA + SK: 5 tap averaging filter (4th order)
 //float b[5] = {0.2,0.2,0.2,0.2,0.2}; // 0.2 is 1/5th therefore a 5 point average
+// Exercise 2 LLA + SK: b = fir1(4,.1), 4th order low-pass with 50Hz cutoff (0.1 * 500Hz Nyquist)
 /*float b[5]={	3.3833240118424500e-02,
 	2.4012702387971546e-01,
 	4.5207947200372001e-01,
 	2.4012702387971546e-01,
 	3.3833240118424500e-02};
 */
+// Exercise 2 LLA + SK: 21st order (22 coefficients) low-pass with 75Hz cutoff (75Hz / 500Hz Nyquist = 0.15),
+// copied from MATLAB with arraytoCformat. Exercise 3 uses these same coefficients for the joystick.
 /*
 float b[22] = {-4.3821884069440866e-04,
 	6.0807670026235064e-04,
@@ -104,6 +113,8 @@ float b[22] = {-4.3821884069440866e-04,
 	-4.3821884069440866e-04};  //from matlab
 */
 
+// Exercise 4 LLA + SK: 31st order (32 coefficients) low-pass for the microphone with 500Hz cutoff.
+// Sampling at 4000Hz so Nyquist is 2000Hz, cutoff = 500/2000 = 0.25 of Nyquist.
 float b1[32]={	-6.3046914864397781e-04,
 	-1.8185681242784432e-03,
 	-2.5619416124584835e-03,
@@ -137,7 +148,9 @@ float b1[32]={	-6.3046914864397781e-04,
 	-1.8185681242784432e-03,
 	-6.3046914864397781e-04};
 
-//band pass filter coefficients
+// Exercise 4 LLA + SK: band pass filter coefficients, 100th order (101 coefficients) narrow band-pass that only
+// passes about 1950Hz to 2050Hz. Sampling at 10000Hz so Nyquist is 5000Hz (band edges about 0.39 to 0.41 of Nyquist).
+// A higher order makes the pass band narrower, so 1800Hz and 2200Hz tones come out as a flat line.
 float b[101]={	2.0089131384901189e-03,
 	6.4032873499578257e-04,
 	-1.7662310132503232e-03,
@@ -239,17 +252,18 @@ float b[101]={	2.0089131384901189e-03,
 	-1.7662310132503232e-03,
 	6.4032873499578257e-04,
 	2.0089131384901189e-03};
-//ex3 
+// Exercise 3 LLA + SK: joystick voltages (xk0 = ADCINA2, xk1 = ADCINA3), each with its own 22 element
+// past state array so the two 21st order filters don't mix samples
 float xk0 = 0;
 float xk1 = 0;
 float xk0_array[22] = {0};
 float xk1_array[22] = {0};
 
-//ex4
+// Exercise 4 LLA + SK: microphone low-pass states, 32 elements for the 31st order filter
 float xkb = 0;
 float xkb_array[32] = {0};
 float ykb = 0;
-//ex4 bp
+// Exercise 4 LLA + SK: microphone band-pass states, 101 elements for the 100th order filter
 float xkbp = 0;
 float xkbp_array[101] = {0};
 float ykbp = 0;
@@ -261,7 +275,7 @@ float ykbp = 0;
 //setDACA(myu); // DACA will now output 2.25 Volts
 void setDACA(float dacouta0) {
     int16_t DACOutInt = 0;
-    DACOutInt = dacouta0*(4096.0/3.0); // perform scaling of 0.0 – almost 3.0V to 0 - 4095
+    DACOutInt = dacouta0*(4096.0/3.0); // perform scaling of 0.0 – almost 3.0V to 0 - 4095 (LLA + SK: 3.0V/4096 = 0.73mV per count)
     if (DACOutInt > 4095) DACOutInt = 4095;
     if (DACOutInt < 0) DACOutInt = 0;
     DacaRegs.DACVALS.bit.DACVALS = DACOutInt;
@@ -269,13 +283,19 @@ void setDACA(float dacouta0) {
 
 void setDACB(float dacouta1) {
     int16_t DACOutInt = 0;
-    DACOutInt = dacouta1*(4096.0/3.0); // perform scaling of 0.0 – almost 3.0V to 0 - 4095
+    DACOutInt = dacouta1*(4096.0/3.0); // perform scaling of 0.0 – almost 3.0V to 0 - 4095 (LLA + SK: same scaling as DACA)
     if (DACOutInt > 4095) DACOutInt = 4095;
     if (DACOutInt < 0) DACOutInt = 0;
     DacbRegs.DACVALS.bit.DACVALS = DACOutInt;
 }
-//EX 1 code
-/* 
+// Exercise 1 LLA + SK: ADCD1 ISR, runs every 1ms (EPWM5 trigger) and echoes ADCIND0's voltage to DACA.
+// Commented out and replaced by the Exercise 2 filter version below.
+// Exercise 1 TA question (aliasing), sampling at 1000Hz so Nyquist = 500Hz:
+//   10Hz and 100Hz look like the input (100 and 10 samples per period, 100Hz is a little steppy).
+//   250Hz only has 4 samples per period so the output looks stepped/triangular.
+//   500Hz is right at Nyquist (2 samples per period), the amplitude depends on where the samples land.
+//   Above 500Hz it aliases: 900Hz shows up as 1000-900 = 100Hz, 990Hz as 10Hz, 1990Hz as 2000-1990 = 10Hz.
+/*
 //adcd1 pie interrupt
 __interrupt void ADCD_ISR (void) {
     adcd0result = AdcdResultRegs.ADCRESULT0;
@@ -300,50 +320,62 @@ __interrupt void ADCD_ISR (void) {
 }
 */
 
-//EX 2 interrrupt code
+// Exercise 2 LLA + SK: ADCD1 ISR, runs every 1ms (EPWM5 trigger) and FIR filters ADCIND0, output yk to DACA.
+// Exercise 2 TA questions:
+//   Averaging filter: as the input frequency goes up the output amplitude goes down (it is a low-pass filter),
+//     and it goes to about zero near 200Hz and 400Hz, matching the freqz([0.2 0.2 0.2 0.2 0.2]) Bode plot.
+//   Save past states order: if written xk_1 = xk; xk_2 = xk_1; ... each line copies the value we just
+//     overwrote, so every past state becomes xk and yk = xk (no filtering). We have to shift oldest first.
+//   21st order (75Hz) vs 4th order (50Hz): much sharper cutoff and more attenuation above the cutoff,
+//     but more delay/phase lag (about 21/2 = 10.5 samples = 10.5ms).
 //adcd1 pie interrupt
 __interrupt void ADCD_ISR (void) {
     adcd0result = AdcdResultRegs.ADCRESULT0;
     adcd1result = AdcdResultRegs.ADCRESULT1;
-    // Here covert ADCIND0, ADCIND1 to volts
+    // Here convert ADCIND0 to volts, xk is the newest sample
     xk = adcd0result* (3.0/4096.0);
+    //first 4th order version with separate past states (replaced by the array + for loops below)
     //yk = b[0]*xk + b[1]*xk_1 + b[2]*xk_2 + b[3]*xk_3 + b[4]*xk_4;
-    //Save past states before exiting from the function so that next sample they are the older state
 
 
-    xk_array[0] = xk;
+    xk_array[0] = xk; // LLA + SK: newest sample goes in index 0
     yk = 0;
+    // LLA + SK: FIR filter equation, yk = sum of b[i] * (sample from i ms ago)
     for (int i =0; i<=21;i++){
         yk += b[i]*xk_array[i];
     }
 
+    // LLA + SK: Save past states before exiting so next sample they are the older state.
+    // Counts down from the oldest so we don't overwrite a value before it is shifted.
     for (int i =21; i>0;i--){
         xk_array[i] = xk_array[i-1];
     }
     // Here write yk to DACA channel
-    // setDACA(yk);
-    // Print ADCIND0 and ADCIND1’s voltage value to Tera Term every 100ms
+    // setDACA(yk); // LLA + SK: commented out so Exercise 4 can use DACA for the microphone
     adcd1count++;
-    // Print ADCIND0’s voltage value to Tera Term every 100ms
+    // Print ADCIND0’s voltage value to Tera Term every 100ms (100 samples at 1ms)
     if (adcd1count % 100 == 0) {
-			//UARTPrint = 1; //ex2
-    }    
+			//UARTPrint = 1; //ex2, LLA + SK: commented out so only Exercise 3 prints
+    }
     AdcdRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
 }
 
-//EX 3 code for interrupt
+// Exercise 3 LLA + SK: ADCA1 ISR, runs every 1ms (EPWM5 trigger) and filters both joystick voltages
+// with two separate 21st order FIR filters (same filter code as Exercise 2, one state array per axis)
 //adca1 pie interrupt
 __interrupt void ADCA_ISR (void) {
     adca0result = AdcaResultRegs.ADCRESULT0;
     adca1result = AdcaResultRegs.ADCRESULT1;
-    // Here covert ADCIND0, ADCIND1 to volts
+    // Here convert ADCINA2 (joystick X) and ADCINA3 (joystick Y) to volts
     xk0 = adca0result* (3.0/4096.0);
     xk1 = adca1result* (3.0/4096.0);
 
+    // LLA + SK: newest samples go in index 0
     xk0_array[0] = xk0;
     xk1_array[0] = xk1;
 
+    // LLA + SK: FIR filter equation for each axis
     yk0 = 0;
     yk1 = 0;
     for (int i =0; i<=21;i++){
@@ -351,17 +383,17 @@ __interrupt void ADCA_ISR (void) {
         yk1 += b[i]*xk1_array[i];
     }
 
+    // LLA + SK: save past states, oldest first
     for (int i =21; i>0;i--){
         xk0_array[i] = xk0_array[i-1];
         xk1_array[i] = xk1_array[i-1];
     }
 
     // Here write yk to DACA channel
-    // setDACA(yk0);
+    // setDACA(yk0); // LLA + SK: not needed, Exercise 3 only prints to Tera Term
     // setDACA(yk1);
-    // Print ADCIND0 and ADCIND1’s voltage value to Tera Term every 100ms
     adcacount++;
-    // Print ADCIND0’s voltage value to Tera Term every 100ms
+    // Print the joystick voltages to Tera Term every 100ms (100 samples at 1ms)
     if (adcacount % 100 == 0) {
 			UARTPrint = 1;
     }     
@@ -370,12 +402,14 @@ __interrupt void ADCA_ISR (void) {
 }
 
 
-//EX 4 code for interrupt
+// Exercise 4 LLA + SK: first ADCB1 ISR, microphone sampled at 4000Hz (EPWM7) and filtered with the
+// 31st order 500Hz low-pass (b1). Commented out and replaced by the band-pass version below.
+// GPIO52 goes high at the start and low at the end, so the pulse width on the logic analyzer is the ISR run time.
 //adcb pie interrupt
 // __interrupt void ADCB_ISR (void) {
 //     GpioDataRegs.GPBSET.bit.GPIO52 = 1;
 //     adcbresult = AdcbResultRegs.ADCRESULT0;
-//     // Here covert ADCIND0, ADCIND1 to volts
+//     // Here convert the microphone reading (ADCINB4) to volts
 //     xkb = adcbresult* (3.0/4096.0);
 
 //     xkb_array[0] = xkb;
@@ -402,37 +436,41 @@ __interrupt void ADCA_ISR (void) {
 //     GpioDataRegs.GPBCLEAR.bit.GPIO52 = 1;
 // }
 
-//EX 4 code for interrupt
+// Exercise 4 LLA + SK: ADCB1 ISR, microphone (ADCINB4) sampled at 10000Hz (EPWM7) and filtered with the
+// 100th order band-pass so only tones around 2000Hz make it to DACA
 //adcb pie interrupt
 //band pass filter
 __interrupt void ADCB_ISR (void) {
-    GpioDataRegs.GPBSET.bit.GPIO52 = 1;
+    GpioDataRegs.GPBSET.bit.GPIO52 = 1; // LLA + SK: GPIO52 high at the start of the ISR (timing pulse for the logic analyzer)
     adcbpresult = AdcbResultRegs.ADCRESULT0;
-    // Here covert ADCIND0, ADCIND1 to volts
+    // Here convert the microphone reading (ADCINB4) to volts
     xkbp = adcbpresult* (3.0/4096.0);
 
-    xkbp_array[0] = xkbp;
+    xkbp_array[0] = xkbp; // LLA + SK: newest sample goes in index 0
 
+    // LLA + SK: FIR filter equation with the 101 band-pass coefficients
     ykbp = 0;
     for (int i =0; i<=100;i++){
         ykbp += b[i]*xkbp_array[i];
     }
 
+    // LLA + SK: save past states, oldest first
     for (int i = 100; i>0;i--){
         xkbp_array[i] = xkbp_array[i-1];
     }
 
     // Here write yk to DACA channel
+    // LLA + SK: the band-pass removes the mic's DC offset so ykbp is centered at 0V,
+    // add 1.5V so the whole wave fits in the DAC's 0-3V range
     setDACA(ykbp+1.5);
-    // Print ADCIND0 and ADCIND1’s voltage value to Tera Term every 100ms
     adcbpcount++;
-    // Print ADCIND0’s voltage value to Tera Term every 100ms
+    // LLA + SK: sets UARTPrint every 100 samples (10ms at 10000Hz)
     if (adcbpcount % 100 == 0) {
 			UARTPrint = 1;
-    }     
+    }
     AdcbRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
-    GpioDataRegs.GPBCLEAR.bit.GPIO52 = 1;
+    GpioDataRegs.GPBCLEAR.bit.GPIO52 = 1; // LLA + SK: GPIO52 low at the end, pulse width = time to run the filter
 }
 
 void main(void)
@@ -594,7 +632,7 @@ void main(void)
     GPIO_SetupPinOptions(8, GPIO_INPUT, GPIO_PULLUP);
 
 
-	//Logic Computation Time Measuring Jawn
+	// Exercise 4 LLA + SK: GPIO52 as an output to time the ADCB1 ISR on the logic analyzer (D0)
     GPIO_SetupPinMux(52, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(52, GPIO_OUTPUT, GPIO_PUSHPULL);
 
@@ -635,9 +673,9 @@ void main(void)
     PieVectTable.SCIB_TX_INT = &TXBINT_data_sent;
     PieVectTable.SCIC_TX_INT = &TXCINT_data_sent;
     PieVectTable.SCID_TX_INT = &TXDINT_data_sent;
-    PieVectTable.ADCD1_INT = &ADCD_ISR;
-    PieVectTable.ADCA1_INT = &ADCA_ISR;
-    PieVectTable.ADCB1_INT = &ADCB_ISR;
+    PieVectTable.ADCD1_INT = &ADCD_ISR; // Exercise 1 LLA + SK: call ADCD_ISR when ADCD1 flags
+    PieVectTable.ADCA1_INT = &ADCA_ISR; // Exercise 3 LLA + SK: call ADCA_ISR when ADCA1 flags
+    PieVectTable.ADCB1_INT = &ADCB_ISR; // Exercise 4 LLA + SK: call ADCB_ISR when ADCB1 flags
     PieVectTable.EMIF_ERROR_INT = &SWI_isr;
     EDIS;    // This is needed to disable write to EALLOW protected registers
 
@@ -659,6 +697,7 @@ void main(void)
 
 	init_serialSCIA(&SerialA,115200);
 
+    // Exercise 1 LLA + SK: EPWM5 used only as a 1ms timer (no PWM output) to trigger the ADCD and ADCA conversions
     EALLOW;
     EPwm5Regs.ETSEL.bit.SOCAEN = 0; // Disable SOC on A group
     EPwm5Regs.TBCTL.bit.CTRMODE = 3; // freeze counter
@@ -668,13 +707,13 @@ void main(void)
     EPwm5Regs.TBPHS.bit.TBPHS = 0x0000; // Phase is 0
     EPwm5Regs.TBCTL.bit.PHSEN = 0; // Disable phase loading
     EPwm5Regs.TBCTL.bit.CLKDIV = 0; // divide by 1 50Mhz Clock
-    EPwm5Regs.TBPRD = 50000; // Set Period to 1ms sample. Input clock is 50MHz.
+    EPwm5Regs.TBPRD = 50000; // Set Period to 1ms sample. Input clock is 50MHz. (LLA + SK: 50MHz / 50000 = 1000Hz)
     // Notice here that we are not setting CMPA or CMPB because we are not using the PWM signal
     EPwm5Regs.ETSEL.bit.SOCAEN = 1; //enable SOCA
     EPwm5Regs.TBCTL.bit.CTRMODE = 0; //unfreeze, and enter up count mode
     EDIS;
 
-    //EX 4 EPWM 7 Setup
+    // Exercise 4 LLA + SK: EPWM7 setup, copied from EPWM5, used as a timer to trigger ADCB (microphone)
        EALLOW;
     EPwm7Regs.ETSEL.bit.SOCAEN = 0; // Disable SOC on A group
     EPwm7Regs.TBCTL.bit.CTRMODE = 3; // freeze counter
@@ -684,7 +723,7 @@ void main(void)
     EPwm7Regs.TBPHS.bit.TBPHS = 0x0000; // Phase is 0
     EPwm7Regs.TBCTL.bit.PHSEN = 0; // Disable phase loading
     EPwm7Regs.TBCTL.bit.CLKDIV = 0; // divide by 1 50Mhz Clock
-    EPwm7Regs.TBPRD = 5000; // Set Period to 10000 Hz / (used to be 0.25 ms) sample. Input clock is 50MHz. 
+    EPwm7Regs.TBPRD = 5000; // LLA + SK: 50MHz / 5000 = 10000Hz (0.1ms) for the band-pass part. Was 12500 = 4000Hz (0.25ms) for the low-pass part.
     // Notice here that we are not setting CMPA or CMPB because we are not using the PWM signal
     EPwm7Regs.ETSEL.bit.SOCAEN = 1; //enable SOCA
     EPwm7Regs.TBCTL.bit.CTRMODE = 0; //unfreeze, and enter up count mode
@@ -714,21 +753,21 @@ void main(void)
     DELAY_US(1000);
     //Select the channels to convert and end of conversion flag
     //Many statements commented out, To be used when using ADCA or ADCB.    ME 461 4
-    //ADCA (EX 3)
-    AdcaRegs.ADCSOC0CTL.bit.CHSEL = 2; //SOC0 will convert Channel you choose Does not have to    be A2
+    // Exercise 3 LLA + SK: ADCA samples the joystick, SOC0 = ADCINA2, SOC1 = ADCINA3, both triggered by EPWM5 every 1ms
+    AdcaRegs.ADCSOC0CTL.bit.CHSEL = 2; //SOC0 converts ADCINA2 (joystick)
     AdcaRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    AdcaRegs.ADCSOC0CTL.bit.TRIGSEL = 0x0D;// EPWM5 ADCSOCA or another trigger you choose will    trigger SOC0
-    AdcaRegs.ADCSOC1CTL.bit.CHSEL = 3; //SOC1 will convert Channel you choose Does not have to    be A3
+    AdcaRegs.ADCSOC0CTL.bit.TRIGSEL = 0x0D;// EPWM5 ADCSOCA (trigger 13 = 0x0D) will trigger SOC0
+    AdcaRegs.ADCSOC1CTL.bit.CHSEL = 3; //SOC1 converts ADCINA3 (joystick)
     AdcaRegs.ADCSOC1CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    AdcaRegs.ADCSOC1CTL.bit.TRIGSEL =  0x0D;// EPWM5 ADCSOCA or another trigger you choose will    trigger SOC1
-    AdcaRegs.ADCINTSEL1N2.bit.INT1SEL = 1; //set to last SOC that is converted and it will set    INT1 flag ADCA1
+    AdcaRegs.ADCSOC1CTL.bit.TRIGSEL =  0x0D;// EPWM5 ADCSOCA will trigger SOC1
+    AdcaRegs.ADCINTSEL1N2.bit.INT1SEL = 1; //SOC1 is the last converted, so ADCA1 flags after both channels are done
     AdcaRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
     AdcaRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
 
-    //ADCB (EX 4)
-    AdcbRegs.ADCSOC0CTL.bit.CHSEL = 4; //SOC0 will convert Channel you choose Does not have to    be B4
+    // Exercise 4 LLA + SK: ADCB samples the microphone on ADCINB4, only SOC0 is needed, triggered by EPWM7
+    AdcbRegs.ADCSOC0CTL.bit.CHSEL = 4; //SOC0 converts ADCINB4 (microphone)
     AdcbRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    AdcbRegs.ADCSOC0CTL.bit.TRIGSEL = 0x11; // EPWM7 ADCSOCA or another trigger you choose will    trigger SOC0
+    AdcbRegs.ADCSOC0CTL.bit.TRIGSEL = 0x11; // EPWM7 ADCSOCA (trigger 17 = 0x11) will trigger SOC0
     // AdcbRegs.ADCSOC1CTL.bit.CHSEL = ???; //SOC1 will convert Channel you choose Does not have to    be B1
     // AdcbRegs.ADCSOC1CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
     // AdcbRegs.ADCSOC1CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA or another trigger you choose will    trigger SOC1
@@ -738,11 +777,12 @@ void main(void)
     // AdcbRegs.ADCSOC3CTL.bit.CHSEL = ???; //SOC3 will convert Channel you choose Does not have to    be B3
     // AdcbRegs.ADCSOC3CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
     // AdcbRegs.ADCSOC3CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA or another trigger you choose will    trigger SOC3
-    AdcbRegs.ADCINTSEL1N2.bit.INT1SEL = 0; //set to last SOC that is converted and it will set    INT1 flag ADCB1
+    AdcbRegs.ADCINTSEL1N2.bit.INT1SEL = 0; //SOC0 is the only (and last) SOC, so it sets the ADCB1 flag
     AdcbRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
     AdcbRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
 
-    //ADCD (from ex1)
+    // Exercise 1 LLA + SK: ADCD, SOC0 = ADCIND0, SOC1 = ADCIND1, both triggered by EPWM5 every 1ms.
+    // Currently commented out, so ADCD1 / ADCD_ISR does not run right now.
     // AdcdRegs.ADCSOC0CTL.bit.CHSEL = 0; // set SOC0 to convert pin D0
     // AdcdRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
     // AdcdRegs.ADCSOC0CTL.bit.TRIGSEL = 0x0D; // EPWM5 ADCSOCA will trigger SOC0  //0D is 13 in hex to dec
@@ -750,7 +790,7 @@ void main(void)
     // AdcdRegs.ADCSOC1CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
     // AdcdRegs.ADCSOC1CTL.bit.TRIGSEL = 0x0D; // EPWM5 ADCSOCA will trigger SOC1
 
-    //this gap we left commented for ex 1
+    //SOC2 and SOC3 not used, we only need 2 channels for Exercise 1
     //AdcdRegs.ADCSOC2CTL.bit.CHSEL = ???; //set SOC2 to convert pin D2
     //AdcdRegs.ADCSOC2CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
     //AdcdRegs.ADCSOC2CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA will trigger SOC2
@@ -764,6 +804,7 @@ void main(void)
     EDIS;
 
     // Enable DACA and DACB outputs
+    // Exercise 1 LLA + SK: DACA ("DAC Scope") outputs our sampled/filtered signal for the oscilloscope, DACB set up for later
     EALLOW;
     DacaRegs.DACOUTEN.bit.DACOUTEN = 1; //enable dacA output-->uses ADCINA0
     DacaRegs.DACCTL.bit.LOADMODE = 0; //load on next sysclk
@@ -788,12 +829,13 @@ void main(void)
 	// Enable SWI in the PIE: Group 12 interrupt 9
     PieCtrlRegs.PIEIER12.bit.INTx9 = 1;
 	
+    // Exercise 1 LLA + SK: enable ADCD1, PIE interrupt 1.6 from Table 3-2 (INT1 already enabled by IER |= M_INT1)
     PieCtrlRegs.PIEIER1.bit.INTx6 = 1;
 
-    //ADCA interrupt numher from table 3-2 PIE channel mapping
+    // Exercise 3 LLA + SK: enable ADCA1, PIE interrupt 1.1 from Table 3-2 PIE channel mapping
     PieCtrlRegs.PIEIER1.bit.INTx1 = 1;
 
-    //ADCB interrupt numher from table 3-2 PIE channel mapping
+    // Exercise 4 LLA + SK: enable ADCB1, PIE interrupt 1.2 from Table 3-2 PIE channel mapping
     PieCtrlRegs.PIEIER1.bit.INTx2 = 1;
 
 	init_serialSCIC(&SerialC,115200);
@@ -809,6 +851,7 @@ void main(void)
         if (UARTPrint == 1 ) {
 			//serial_printf(&SerialA,"Num Timer2:%ld Num SerialRX: %ld\r\n",numTimer2calls,numRXA);
             //serial_printf(&SerialA,"ADCIND0 voltage :", input_D0voltage); //ex 1 code
+            // Exercise 3 LLA + SK: print the two joystick voltages to Tera Term
             serial_printf(&SerialA,"ADCIND0 voltage : %.3f ADCIND1 voltage : %.3f\r\n", xk0 , xk1);
             UARTPrint = 0;
         }
