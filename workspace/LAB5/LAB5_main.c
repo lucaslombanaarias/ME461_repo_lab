@@ -303,7 +303,7 @@ void main(void)
     SpibRegs.SPIFFTX.bit.TXFIFO = 1; // Release transmit FIFO from reset.
     SpibRegs.SPIFFRX.bit.RXFIFORESET = 1; // Re-enable receive FIFO operation
     SpibRegs.SPICTL.bit.SPIINTENA = 1; // Enables SPI interrupt. !! I don’t think this is needed. Need to Test
-    SpibRegs.SPIFFRX.bit.RXFFIL = 10; //Interrupt Level to 16 words received into FIFO causes interrupt.
+    SpibRegs.SPIFFRX.bit.RXFFIL = 16; //Interrupt Level to 16 words received into FIFO causes interrupt.
 
     // Enable CPU int1 which is connected to CPU-Timer 0, CPU int13
     // which is connected to CPU-Timer 1, and CPU int 14, which is connected
