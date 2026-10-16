@@ -32,7 +32,7 @@ __interrupt void cpu_timer0_isr(void);
 __interrupt void cpu_timer1_isr(void);
 __interrupt void cpu_timer2_isr(void);
 __interrupt void SWI_isr(void);
-__interrupt void PIB_isr(void); //SK+LLA Ex1.3
+__interrupt void SPIB_isr(void); //SK+LLA Ex1.3
 
 // Count variables
 uint32_t numTimer0calls = 0;
@@ -239,8 +239,7 @@ void main(void)
     PieVectTable.SCIB_TX_INT = &TXBINT_data_sent;
     PieVectTable.SCIC_TX_INT = &TXCINT_data_sent;
     PieVectTable.SCID_TX_INT = &TXDINT_data_sent;
-    PieVectTable.SCIB_RX_INT = &PIB_isr; //Ex1.3 Ex1.3
-
+    PieVectTable.SPIB_RX_INT = &SPIB_isr; //Ex1.3
     PieVectTable.EMIF_ERROR_INT = &SWI_isr;
     EDIS;    // This is needed to disable write to EALLOW protected registers
 
