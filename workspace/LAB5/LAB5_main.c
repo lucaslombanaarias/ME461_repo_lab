@@ -43,7 +43,7 @@ extern uint32_t numRXA;
 uint16_t UARTPrint = 0;
 uint16_t LEDdisplaynum = 0;
 uint16_t ex2count = 0; // ex 2 count thing LLA+ SK
-uint16_t updown_LED = 0;
+uint16_t updown_LED = 1;
 uint16_t ex2level = 0;
 
 int16_t adca0result = 0;
@@ -342,7 +342,7 @@ void main(void)
     while(1)
     {
         if (UARTPrint == 1 ) {
-			serial_printf(&SerialA,"ADC Voltage 1: %ld volts ; ADVC Voltage 2: %ld volts\r\n",adca0_volts,adca1_volts);
+			serial_printf(&SerialA,"ADC Voltage 1: %f volts ; ADVC Voltage 2: %f volts\r\n",adca0_volts,adca1_volts);
             UARTPrint = 0;
         }
     }
@@ -405,7 +405,7 @@ __interrupt void cpu_timer0_isr(void)
     //SK+LLA Ex1.2
     //Clear GPIO9 Low to select a chip. Right now, just to scope. Later to select DAN28027 chip
     GpioDataRegs.GPACLEAR.bit.GPIO9 = 1;
-    SpibRegs.SPIFFRX.bit.RXFFIL = 2; // Setup SPI to issue its SPIB_RX_INT interrupt when 2 values are in
+    SpibRegs.SPIFFRX.bit.RXFFIL = 3; // Setup SPI to issue its SPIB_RX_INT interrupt when 2 values are in
     // the RX FIFO
     SpibRegs.SPITXBUF = 0x00DA;
     //SpibRegs.SPITXBUF = 0x4A3B; // 0x4A3B and 0xB517 have no special meaning. Wanted to send
@@ -423,7 +423,7 @@ __interrupt void cpu_timer0_isr(void)
 		GpioDataRegs.GPBTOGGLE.bit.GPIO34 = 1;
     }
     ex2count++;
-    if (ex2count%20000 == 0){ //20000 came from, the 1MHz= 0.001 miillisecond.    
+    if (ex2count%1 == 0){ //20000 came from, the 1MHz= 0.001 miillisecond.    
         if(updown_LED == 1){
             ex2level+=10; //Increase by 10 from 0 to 3k
             if(ex2level >= 3000){
@@ -438,7 +438,6 @@ __interrupt void cpu_timer0_isr(void)
         }
         SpibRegs.SPITXBUF = ex2level; //send pwm1 value between 0 and 3000
         SpibRegs.SPITXBUF = ex2level; //send pwm2 value between 0 and 3000
-        SpibRegs.SPIFFRX.bit.RXFFIL = 3; // Setup SPI to issue its SPIB_RX_INT interrupt when 3 values are in
     }
 
     // Acknowledge this interrupt to receive more interrupts from group 1
