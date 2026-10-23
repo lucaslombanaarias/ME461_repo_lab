@@ -258,7 +258,7 @@ void main(void)
 
     // Configure CPU-Timer 0, 1, and 2 to interrupt every given period:
     // 200MHz CPU Freq,                       Period (in uSeconds)
-    ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 10000);
+    ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 20000);
     ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 20000);
     ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 40000);
 
@@ -352,6 +352,7 @@ int16_t spi = 0;
 int16_t spivalue1 = 0;
 int16_t spivalue2 = 0;
 __interrupt void SPIB_isr(void) {
+    spi = SpibRegs.SPIRXBUF; //garbage
     spivalue1 = SpibRegs.SPIRXBUF; // Read first 16-bit value off RX FIFO.
     spivalue2 = SpibRegs.SPIRXBUF; // Read second 16-bit value off RX FIFO.
     // adca0result = AdcdResultRegs.ADCRESULT0;
@@ -360,33 +361,16 @@ __interrupt void SPIB_isr(void) {
     adca0_volts = spivalue1* (3.0/4096.0);
     adca1_volts = spivalue2* (3.0/4096.0);
     //Clear GPIO9 Low to select a chip. Right now, just to scope. Later to select DAN28027 chip
-    GpioDataRegs.GPACLEAR.bit.GPIO9 = 1;
+    //GpioDataRegs.GPACLEAR.bit.GPIO9 = 1;
 
     //must be sent as the first 16 bit value
     //SpibRegs.SPITXBUF = 0x00DA; 
     // chip in Ex. 2
     //Add Code Here (Later in Ex 2) when actually communicating with the DAN28027 to do something with the data. Now do nothing.
-    ex2count++;
-    if (ex2count%20000 == 0){ //20000 came from, the 1MHz= 0.001 miillisecond.    
-        if(updown_LED == 1){
-            ex2level+=10; //Increase by 10 from 0 to 3k
-            if(ex2level >= 3000){
-                updown_LED = 0;
-            }
-        }
-        else{
-            ex2level-=10;//decrease by 10 from 3k to 0
-            if(ex2level == 0){
-                updown_LED = 1;
-            }
-        }
-        SpibRegs.SPITXBUF = ex2level/100.0; //send pwm1 value between 0 and 3000
-        SpibRegs.SPITXBUF = ex2level/100.0; //send pwm2 value between 0 and 3000
-    }
+
     SpibRegs.SPIFFRX.bit.RXFFOVFCLR = 1; // Clear Overflow flag just in case of an overflow
     SpibRegs.SPIFFRX.bit.RXFFINTCLR = 1; // Clear RX FIFO Interrupt flag so next interrupt will happen
-    SpibRegs.SPIFFRX.bit.RXFFIL = 3; // Setup SPI to issue its SPIB_RX_INT interrupt when 3 values are in
-    GpioDataRegs.GPASET.bit.GPIO9 = 1; // Set GPIO9 high to end Slave Select. This will deselect the DAN8027
+    //GpioDataRegs.GPASET.bit.GPIO9 = 1; // Set GPIO9 high to end Slave Select. This will deselect the DAN8027
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP6; // Acknowledge INT6 PIE interrupt
 }
 
@@ -423,21 +407,39 @@ __interrupt void cpu_timer0_isr(void)
     GpioDataRegs.GPACLEAR.bit.GPIO9 = 1;
     SpibRegs.SPIFFRX.bit.RXFFIL = 2; // Setup SPI to issue its SPIB_RX_INT interrupt when 2 values are in
     // the RX FIFO
-    SpibRegs.SPITXBUF = 0x4A3B; // 0x4A3B and 0xB517 have no special meaning. Wanted to send
-    SpibRegs.SPITXBUF = 0xB517; // something so you can see the ones and zeros on the Logic Analyser. 
-    if ((numTimer0calls%25) == 0) {
-        displayLEDletter(LEDdisplaynum);
-        LEDdisplaynum++;
-        if (LEDdisplaynum == 0xFFFF) {  // prevent roll over exception
-            LEDdisplaynum = 0;
-        }
-    }
+    SpibRegs.SPITXBUF = 0x00DA;
+    //SpibRegs.SPITXBUF = 0x4A3B; // 0x4A3B and 0xB517 have no special meaning. Wanted to send
+    //SpibRegs.SPITXBUF = 0xB517; // something so you can see the ones and zeros on the Logic Analyser. 
+    // if ((numTimer0calls%25) == 0) {
+    //     displayLEDletter(LEDdisplaynum);
+    //     LEDdisplaynum++;
+    //     if (LEDdisplaynum == 0xFFFF) {  // prevent roll over exception
+    //         LEDdisplaynum = 0;
+    //     }
+    // }
 
     if ((numTimer0calls%50) == 0) {
 		// Blink LaunchPad Red LED
 		GpioDataRegs.GPBTOGGLE.bit.GPIO34 = 1;
     }
-
+    ex2count++;
+    if (ex2count%20000 == 0){ //20000 came from, the 1MHz= 0.001 miillisecond.    
+        if(updown_LED == 1){
+            ex2level+=10; //Increase by 10 from 0 to 3k
+            if(ex2level >= 3000){
+                updown_LED = 0;
+            }
+        }
+        else{
+            ex2level-=10;//decrease by 10 from 3k to 0
+            if(ex2level == 0){
+                updown_LED = 1;
+            }
+        }
+        SpibRegs.SPITXBUF = ex2level; //send pwm1 value between 0 and 3000
+        SpibRegs.SPITXBUF = ex2level; //send pwm2 value between 0 and 3000
+        SpibRegs.SPIFFRX.bit.RXFFIL = 3; // Setup SPI to issue its SPIB_RX_INT interrupt when 3 values are in
+    }
 
     // Acknowledge this interrupt to receive more interrupts from group 1
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
