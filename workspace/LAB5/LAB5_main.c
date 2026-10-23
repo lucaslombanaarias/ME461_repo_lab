@@ -42,6 +42,14 @@ uint32_t numSWIcalls = 0;
 extern uint32_t numRXA;
 uint16_t UARTPrint = 0;
 uint16_t LEDdisplaynum = 0;
+uint16_t ex2count = 0; // ex 2 count thing LLA+ SK
+uint16_t updown_LED = 0;
+uint16_t ex2level = 0;
+
+int16_t adca0result = 0;
+int16_t adca1result = 0;
+float adca0_volts = 0;
+float adca1_volts = 0;
 
 
 void main(void)
@@ -334,22 +342,51 @@ void main(void)
     while(1)
     {
         if (UARTPrint == 1 ) {
-			serial_printf(&SerialA,"Num Timer2:%ld Num SerialRX: %ld\r\n",numTimer2calls,numRXA);
+			serial_printf(&SerialA,"ADC Voltage 1: %ld volts ; ADVC Voltage 2: %ld volts\r\n",adca0_volts,adca1_volts);
             UARTPrint = 0;
         }
     }
 }
 //LLA + SK
+int16_t spi = 0;
 int16_t spivalue1 = 0;
 int16_t spivalue2 = 0;
 __interrupt void SPIB_isr(void) {
     spivalue1 = SpibRegs.SPIRXBUF; // Read first 16-bit value off RX FIFO.
     spivalue2 = SpibRegs.SPIRXBUF; // Read second 16-bit value off RX FIFO.
-    GpioDataRegs.GPASET.bit.GPIO9 = 1; // Set GPIO9 high to end Slave Select. This will deselect the DAN8027
+    // adca0result = AdcdResultRegs.ADCRESULT0;
+    // adca1result = AdcdResultRegs.ADCRESULT1;
+    // Here convert ADCINA2 (joystick X) and ADCINA3 (joystick Y) to volts
+    adca0_volts = spivalue1* (3.0/4096.0);
+    adca1_volts = spivalue2* (3.0/4096.0);
+    //Clear GPIO9 Low to select a chip. Right now, just to scope. Later to select DAN28027 chip
+    GpioDataRegs.GPACLEAR.bit.GPIO9 = 1;
+
+    //must be sent as the first 16 bit value
+    //SpibRegs.SPITXBUF = 0x00DA; 
     // chip in Ex. 2
     //Add Code Here (Later in Ex 2) when actually communicating with the DAN28027 to do something with the data. Now do nothing.
+    ex2count++;
+    if (ex2count%20000 == 0){ //20000 came from, the 1MHz= 0.001 miillisecond.    
+        if(updown_LED == 1){
+            ex2level+=10; //Increase by 10 from 0 to 3k
+            if(ex2level >= 3000){
+                updown_LED = 0;
+            }
+        }
+        else{
+            ex2level-=10;//decrease by 10 from 3k to 0
+            if(ex2level == 0){
+                updown_LED = 1;
+            }
+        }
+        SpibRegs.SPITXBUF = ex2level/100.0; //send pwm1 value between 0 and 3000
+        SpibRegs.SPITXBUF = ex2level/100.0; //send pwm2 value between 0 and 3000
+    }
     SpibRegs.SPIFFRX.bit.RXFFOVFCLR = 1; // Clear Overflow flag just in case of an overflow
     SpibRegs.SPIFFRX.bit.RXFFINTCLR = 1; // Clear RX FIFO Interrupt flag so next interrupt will happen
+    SpibRegs.SPIFFRX.bit.RXFFIL = 3; // Setup SPI to issue its SPIB_RX_INT interrupt when 3 values are in
+    GpioDataRegs.GPASET.bit.GPIO9 = 1; // Set GPIO9 high to end Slave Select. This will deselect the DAN8027
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP6; // Acknowledge INT6 PIE interrupt
 }
 
