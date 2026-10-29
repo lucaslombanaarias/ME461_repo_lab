@@ -32,7 +32,7 @@ __interrupt void cpu_timer0_isr(void);
 __interrupt void cpu_timer1_isr(void);
 __interrupt void cpu_timer2_isr(void);
 __interrupt void SWI_isr(void);
-__interrupt void SPIB_isr(void); //SK+LLA Ex1.3
+__interrupt void SPIB_isr(void); //LLA + SK: Ex 1) SPIB RX interrupt predefinition
 
 // Count variables
 uint32_t numTimer0calls = 0;
@@ -42,14 +42,11 @@ uint32_t numSWIcalls = 0;
 extern uint32_t numRXA;
 uint16_t UARTPrint = 0;
 uint16_t LEDdisplaynum = 0;
-uint16_t ex2count = 0; // ex 2 count thing LLA+ SK
-uint16_t updown_LED = 1;
-uint16_t ex2level = 0;
+uint16_t updown_LED = 1; //LLA + SK: Ex 2) 1 = ramp PWM up, 0 = ramp PWM down
+uint16_t ex2level = 0; //LLA + SK: Ex 2) PWM command sent to DAN28027 (0 to 3000)
 
-int16_t adca0result = 0;
-int16_t adca1result = 0;
-float adca0_volts = 0;
-float adca1_volts = 0;
+float dan_adc1_volts = 0; //LLA + SK: Ex 2) DAN28027 ADC1 (joystick X) in volts
+float dan_adc2_volts = 0; //LLA + SK: Ex 2) DAN28027 ADC2 (joystick Y) in volts
 
 void setupSpib(void);
 void main(void)
@@ -247,7 +244,7 @@ void main(void)
     PieVectTable.SCIB_TX_INT = &TXBINT_data_sent;
     PieVectTable.SCIC_TX_INT = &TXCINT_data_sent;
     PieVectTable.SCID_TX_INT = &TXDINT_data_sent;
-    PieVectTable.SPIB_RX_INT = &SPIB_isr; //Ex1.3
+    PieVectTable.SPIB_RX_INT = &SPIB_isr; //LLA + SK: Ex 1) map SPIB RX interrupt to SPIB_isr
     PieVectTable.EMIF_ERROR_INT = &SWI_isr;
     EDIS;    // This is needed to disable write to EALLOW protected registers
 
@@ -258,7 +255,7 @@ void main(void)
 
     // Configure CPU-Timer 0, 1, and 2 to interrupt every given period:
     // 200MHz CPU Freq,                       Period (in uSeconds)
-    ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 20000);
+    ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 20000); //LLA + SK: Ex 2) 20 ms, was 10 ms in Ex 1
     ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 20000);
     ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 40000);
 
@@ -269,6 +266,7 @@ void main(void)
 
 	init_serialSCIA(&SerialA,115200);
 
+    //LLA + SK: Ex 1) SPIB pin and register setup with the ??? filled in. Cut into setupSpib() for Ex 3
     // GPIO_SetupPinMux(9, GPIO_MUX_CPU1, 0); // Set as GPIO9 and used as DAN28027 SS
     // GPIO_SetupPinOptions(9, GPIO_OUTPUT, GPIO_PUSHPULL); // Make GPIO9 an Output Pin
     // GpioDataRegs.GPASET.bit.GPIO9 = 1; //Initially Set GPIO9/SS High so DAN28027 is not selected
@@ -322,13 +320,13 @@ void main(void)
     IER |= M_INT12;
     IER |= M_INT13;
     IER |= M_INT14;
-    IER |= M_INT6; //SK+LLA Ex1.3
+    IER |= M_INT6; //LLA + SK: Ex 1) INT6 for SPIB RX
 
     // Enable TINT0 in the PIE: Group 1 interrupt 7
     PieCtrlRegs.PIEIER1.bit.INTx7 = 1;
 	// Enable SWI in the PIE: Group 12 interrupt 9
     PieCtrlRegs.PIEIER12.bit.INTx9 = 1;
-    // Enable __ in the PIE: Group ____ interrupt _ Ex1.3 SK+LLA
+    //LLA + SK: Ex 1) Enable SPIB_RX in the PIE: Group 6 interrupt 3
     PieCtrlRegs.PIEIER6.bit.INTx3 = 1;
 	
 	init_serialSCIC(&SerialC,115200);
@@ -342,35 +340,27 @@ void main(void)
     while(1)
     {
         if (UARTPrint == 1 ) {
-			serial_printf(&SerialA,"ADC Voltage 1: %f volts ; ADVC Voltage 2: %f volts\r\n",adca0_volts,adca1_volts);
+			serial_printf(&SerialA,"ADC1: %.3f V  ADC2: %.3f V\r\n",dan_adc1_volts,dan_adc2_volts); //LLA + SK: Ex 2) print joystick volts
             UARTPrint = 0;
         }
     }
 }
-//LLA + SK
-int16_t spi = 0;
+//LLA + SK: Ex 1) SPIB RX FIFO interrupt, runs once RXFFIL words are received
+int16_t spi = 0; //LLA + SK: Ex 2) reply to 0x00DA, discarded
 int16_t spivalue1 = 0;
 int16_t spivalue2 = 0;
 __interrupt void SPIB_isr(void) {
-    spi = SpibRegs.SPIRXBUF; //garbage
-    spivalue1 = SpibRegs.SPIRXBUF; // Read first 16-bit value off RX FIFO.
-    spivalue2 = SpibRegs.SPIRXBUF; // Read second 16-bit value off RX FIFO.
-    // adca0result = AdcdResultRegs.ADCRESULT0;
-    // adca1result = AdcdResultRegs.ADCRESULT1;
-    // Here convert ADCINA2 (joystick X) and ADCINA3 (joystick Y) to volts
-    adca0_volts = spivalue1* (3.0/4096.0);
-    adca1_volts = spivalue2* (3.0/4096.0);
-    //Clear GPIO9 Low to select a chip. Right now, just to scope. Later to select DAN28027 chip
-    //GpioDataRegs.GPACLEAR.bit.GPIO9 = 1;
+    spi = SpibRegs.SPIRXBUF; //LLA + SK: Ex 2) first word is garbage from the 0x00DA start command
+    spivalue1 = SpibRegs.SPIRXBUF; //LLA + SK: Ex 2) ADC1 reading (Ex 1: first word received)
+    spivalue2 = SpibRegs.SPIRXBUF; //LLA + SK: Ex 2) ADC2 reading (Ex 1: second word received)
 
-    //must be sent as the first 16 bit value
-    //SpibRegs.SPITXBUF = 0x00DA; 
-    // chip in Ex. 2
-    //Add Code Here (Later in Ex 2) when actually communicating with the DAN28027 to do something with the data. Now do nothing.
+    //LLA + SK: Ex 2) 12-bit ADC counts to volts, 0 -> 0 V and 4095 -> 3.3 V
+    dan_adc1_volts = spivalue1*(3.3/4095.0);
+    dan_adc2_volts = spivalue2*(3.3/4095.0);
 
     SpibRegs.SPIFFRX.bit.RXFFOVFCLR = 1; // Clear Overflow flag just in case of an overflow
     SpibRegs.SPIFFRX.bit.RXFFINTCLR = 1; // Clear RX FIFO Interrupt flag so next interrupt will happen
-    GpioDataRegs.GPASET.bit.GPIO9 = 1; // Set GPIO9 high to end Slave Select. This will deselect the DAN8027
+    GpioDataRegs.GPASET.bit.GPIO9 = 1; //LLA + SK: Ex 1) SS high to end the transfer and deselect the DAN28027
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP6; // Acknowledge INT6 PIE interrupt
 }
 
@@ -402,14 +392,12 @@ __interrupt void cpu_timer0_isr(void)
 //    if ((numTimer0calls%50) == 0) {
 //        PieCtrlRegs.PIEIFR12.bit.INTx9 = 1;  // Manually cause the interrupt for the SWI
 //    }
-    //SK+LLA Ex1.2
-    //Clear GPIO9 Low to select a chip. Right now, just to scope. Later to select DAN28027 chip
-    GpioDataRegs.GPACLEAR.bit.GPIO9 = 1;
-    SpibRegs.SPIFFRX.bit.RXFFIL = 3; // Setup SPI to issue its SPIB_RX_INT interrupt when 2 values are in
-    // the RX FIFO
-    SpibRegs.SPITXBUF = 0x00DA;
+    GpioDataRegs.GPACLEAR.bit.GPIO9 = 1; //LLA + SK: Ex 1) SS low to select the DAN28027
+    SpibRegs.SPIFFRX.bit.RXFFIL = 3; //LLA + SK: Ex 2) interrupt after 3 words received (was 2 in Ex 1)
+    SpibRegs.SPITXBUF = 0x00DA; //LLA + SK: Ex 2) DAN28027 start command, always the first word
+    //LLA + SK: Ex 1) two test words to scope SPI
     //SpibRegs.SPITXBUF = 0x4A3B; // 0x4A3B and 0xB517 have no special meaning. Wanted to send
-    //SpibRegs.SPITXBUF = 0xB517; // something so you can see the ones and zeros on the Logic Analyser. 
+    //SpibRegs.SPITXBUF = 0xB517; // something so you can see the ones and zeros on the Logic Analyser.
     // if ((numTimer0calls%25) == 0) {
     //     displayLEDletter(LEDdisplaynum);
     //     LEDdisplaynum++;
@@ -422,22 +410,25 @@ __interrupt void cpu_timer0_isr(void)
 		// Blink LaunchPad Red LED
 		GpioDataRegs.GPBTOGGLE.bit.GPIO34 = 1;
     }
-    ex2count++;
-    if (ex2count%1 == 0){ //20000 came from, the 1MHz= 0.001 miillisecond.    
-        if(updown_LED == 1){
-            ex2level+=10; //Increase by 10 from 0 to 3k
-            if(ex2level >= 3000){
-                updown_LED = 0;
-            }
+    //LLA + SK: Ex 2) ramp PWM by 10 every 20 ms, 0 up to 3000 then back down to 0
+    if(updown_LED == 1){
+        ex2level+=10; //Increase by 10 from 0 to 3k
+        if(ex2level >= 3000){
+            updown_LED = 0;
         }
-        else{
-            ex2level-=10;//decrease by 10 from 3k to 0
-            if(ex2level == 0){
-                updown_LED = 1;
-            }
+    }
+    else{
+        ex2level-=10;//decrease by 10 from 3k to 0
+        if(ex2level == 0){
+            updown_LED = 1;
         }
-        SpibRegs.SPITXBUF = ex2level; //send pwm1 value between 0 and 3000
-        SpibRegs.SPITXBUF = ex2level; //send pwm2 value between 0 and 3000
+    }
+    SpibRegs.SPITXBUF = ex2level; //LLA + SK: Ex 2) PWM1 command, ADC1 comes back
+    SpibRegs.SPITXBUF = ex2level; //LLA + SK: Ex 2) PWM2 command, ADC2 comes back
+
+    //LLA + SK: Ex 2) print every 100 ms (5 x 20 ms)
+    if ((numTimer0calls%5) == 0) {
+        UARTPrint = 1;
     }
 
     // Acknowledge this interrupt to receive more interrupts from group 1
@@ -459,9 +450,10 @@ __interrupt void cpu_timer2_isr(void)
 
     numTimer2calls++;
 	
-	if ((numTimer2calls % 10) == 0) {
-		UARTPrint = 1;
-	}
+	//LLA + SK: Ex 2) print moved to Timer 0, this was every 400 ms
+	// if ((numTimer2calls % 10) == 0) {
+	// 	UARTPrint = 1;
+	// }
 }
 
 
