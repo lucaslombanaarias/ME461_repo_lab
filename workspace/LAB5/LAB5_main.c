@@ -48,6 +48,9 @@ uint16_t ex2level = 0; //LLA + SK: Ex 2) PWM command sent to DAN28027 (0 to 3000
 float dan_adc1_volts = 0; //LLA + SK: Ex 2) DAN28027 ADC1 (joystick X) in volts
 float dan_adc2_volts = 0; //LLA + SK: Ex 2) DAN28027 ADC2 (joystick Y) in volts
 
+float scaled_accelx = 0; float scaled_accely = 0; float scaled_accelz = 0;
+float scaled_gyrox = 0; float scaled_gyroy = 0; float scaled_gyroz = 0; int16_t temperature = 0;
+
 void setupSpib(void);
 void main(void)
 {
@@ -255,7 +258,7 @@ void main(void)
 
     // Configure CPU-Timer 0, 1, and 2 to interrupt every given period:
     // 200MHz CPU Freq,                       Period (in uSeconds)
-    ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 20000); //LLA + SK: Ex 2) 20 ms, was 10 ms in Ex 1
+    ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 1000); //LLA + SK: Ex 2) 20 ms, was 10 ms in Ex 1 //Ex 3) changed to 1 ms
     ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 20000);
     ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 40000);
 
@@ -340,7 +343,8 @@ void main(void)
     while(1)
     {
         if (UARTPrint == 1 ) {
-			serial_printf(&SerialA,"ADC1: %.3f V  ADC2: %.3f V\r\n",dan_adc1_volts,dan_adc2_volts); //LLA + SK: Ex 2) print joystick volts
+			//serial_printf(&SerialA,"ADC1: %.3f V  ADC2: %.3f V\r\n",dan_adc1_volts,dan_adc2_volts); //LLA + SK: Ex 2) print joystick volts
+            serial_printf(&SerialA,"Ax: %.3fg  Ay: %.3fg  Az: %.3fg  Temp: %.3f  Gx: %.3f deg/s  Gy: %.3f deg/s  Gz: %.3f deg/s\r\n",scaled_accelx, scaled_accely, scaled_accelz, temperature, scaled_gyrox, scaled_gyroy, scaled_gyroz); //LLA + SK: Ex 3) print 
             UARTPrint = 0;
         }
     }
@@ -349,7 +353,14 @@ void main(void)
 int16_t spi = 0; //LLA + SK: Ex 2) reply to 0x00DA, discarded
 int16_t spivalue1 = 0;
 int16_t spivalue2 = 0;
+
+int16_t accelx = 0; int16_t accely = 0; int16_t accelz = 0;
+int16_t gyrox = 0; int16_t gyroy = 0; int16_t gyroz = 0; 
+
 __interrupt void SPIB_isr(void) {
+
+//EX 2 stuff
+/*
     spi = SpibRegs.SPIRXBUF; //LLA + SK: Ex 2) first word is garbage from the 0x00DA start command
     spivalue1 = SpibRegs.SPIRXBUF; //LLA + SK: Ex 2) ADC1 reading (Ex 1: first word received)
     spivalue2 = SpibRegs.SPIRXBUF; //LLA + SK: Ex 2) ADC2 reading (Ex 1: second word received)
@@ -357,6 +368,31 @@ __interrupt void SPIB_isr(void) {
     //LLA + SK: Ex 2) 12-bit ADC counts to volts, 0 -> 0 V and 4095 -> 3.3 V
     dan_adc1_volts = spivalue1*(3.3/4095.0);
     dan_adc2_volts = spivalue2*(3.3/4095.0);
+
+    SpibRegs.SPIFFRX.bit.RXFFOVFCLR = 1; // Clear Overflow flag just in case of an overflow
+    SpibRegs.SPIFFRX.bit.RXFFINTCLR = 1; // Clear RX FIFO Interrupt flag so next interrupt will happen
+    GpioDataRegs.GPASET.bit.GPIO9 = 1; //LLA + SK: Ex 1) SS high to end the transfer and deselect the DAN28027
+    PieCtrlRegs.PIEACK.all = PIEACK_GROUP6; // Acknowledge INT6 PIE interrupt
+*/
+    spi = SpibRegs.SPIRXBUF; //first word is garbage from the 0x00DA start command
+    accelx = SpibRegs.SPIRXBUF; // reading 
+    accely = SpibRegs.SPIRXBUF; // reading
+    accelz = SpibRegs.SPIRXBUF; // reading 
+    temperature = SpibRegs.SPIRXBUF; // reading 
+    gyrox = SpibRegs.SPIRXBUF; // reading 
+    gyroy = SpibRegs.SPIRXBUF; // reading 
+    gyroz = SpibRegs.SPIRXBUF; // reading  
+
+    //LLA + SK: Ex 3) scale accel readings to units of g , -32768 -> -4g and 32768 -> 4g
+    scaled_accelx = accelx*(4/32768); 
+    scaled_accely = accely*(4/32768); 
+    scaled_accelz = accelz*(4/32768); 
+
+    //LLA + SK: Ex 3) scale gyro readings to units of deg/second  , -32768 -> -250deg/s and 32768 -> 250deg/s
+    scaled_gyrox = gyrox*(250/32768); 
+    scaled_gyroy = gyroy*(250/32768); 
+    scaled_gyroz = gyroz*(250/32768); 
+    
 
     SpibRegs.SPIFFRX.bit.RXFFOVFCLR = 1; // Clear Overflow flag just in case of an overflow
     SpibRegs.SPIFFRX.bit.RXFFINTCLR = 1; // Clear RX FIFO Interrupt flag so next interrupt will happen
@@ -389,6 +425,8 @@ __interrupt void cpu_timer0_isr(void)
 {
     numTimer0calls++;
 
+//EX 1 AND 2 CODE BELOW
+/*
 //    if ((numTimer0calls%50) == 0) {
 //        PieCtrlRegs.PIEIFR12.bit.INTx9 = 1;  // Manually cause the interrupt for the SWI
 //    }
@@ -425,12 +463,32 @@ __interrupt void cpu_timer0_isr(void)
     }
     SpibRegs.SPITXBUF = ex2level; //LLA + SK: Ex 2) PWM1 command, ADC1 comes back
     SpibRegs.SPITXBUF = ex2level; //LLA + SK: Ex 2) PWM2 command, ADC2 comes back
-
     //LLA + SK: Ex 2) print every 100 ms (5 x 20 ms)
     if ((numTimer0calls%5) == 0) {
         UARTPrint = 1;
     }
+*/
 
+    if ((numTimer0calls%1000) == 0) {
+        PieCtrlRegs.PIEIFR12.bit.INTx9 = 1;  // Manually cause the interrupt for the SWI
+    }
+    GpioDataRegs.GPACLEAR.bit.GPIO9 = 1; //LLA + SK: Ex 1) SS low to select the DAN28027
+
+    SpibRegs.SPIFFRX.bit.RXFFIL = 6; //LLA + SK: Ex 3) still three?
+
+    SpibRegs.SPITXBUF = 0x00DA; // DAN28027 start command, always the first word
+    SpibRegs.SPITXBUF = 0x4A3B; //gyro x
+    SpibRegs.SPITXBUF = 0xB517; //gyro y
+    SpibRegs.SPITXBUF = 0xB517; //gyro z
+    SpibRegs.SPITXBUF = 0xB517; //temperature
+    SpibRegs.SPITXBUF = 0xB517; //acceleration
+    
+
+    
+    //print every 100ms
+    if ((numTimer0calls%200) == 0) {
+        UARTPrint = 1;
+    }
     // Acknowledge this interrupt to receive more interrupts from group 1
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
 }
@@ -525,42 +583,51 @@ void setupSpib(void){
     // To address 00x13 write 0x00
     SpibRegs.SPITXBUF = 0x1300;
     // To address 00x14 write 0x00
-    SpibRegs.SPITXBUF = 0x1400;
     // To address 00x15 write 0x00
-    SpibRegs.SPITXBUF = 0x1500;
+    SpibRegs.SPITXBUF = 0x0000;
     // To address 00x16 write 0x00
-    SpibRegs.SPITXBUF = 0x1600;
     // To address 00x17 write 0x00
-    SpibRegs.SPITXBUF = 0x1700;
+    SpibRegs.SPITXBUF = 0x0000;
     // To address 00x18 write 0x00
-    SpibRegs.SPITXBUF = 0x1800;
     // To address 00x19 write 0x13
-    SpibRegs.SPITXBUF = 0x1913;
+    SpibRegs.SPITXBUF = 0x0013;
     // To address 00x1A write 0x02
-    SpibRegs.SPITXBUF = 0x1A02;
     // To address 00x1B write 0x00
-    SpibRegs.SPITXBUF = 0x1B00;
+    SpibRegs.SPITXBUF = 0x0200;
     // To address 00x1C write 0x08
-    SpibRegs.SPITXBUF = 0x1C08;
     // To address 00x1D write 0x06
-    SpibRegs.SPITXBUF = 0x1D06;
+    SpibRegs.SPITXBUF = 0x0806;
     // To address 00x1E write 0x00
-    SpibRegs.SPITXBUF = 0x1E00;
     // To address 00x1F write 0x00
-    SpibRegs.SPITXBUF = 0x1F00;
+    SpibRegs.SPITXBUF = 0x0000;
+
     // wait for the correct number of 16-bit values to be received into the RX FIFO
     while(SpibRegs.SPIFFRX.bit.RXFFST != 13);
     GpioDataRegs.GPCSET.bit.GPIO66 = 1; // Slave Select High
-    temp = SpibRegs.SPIRXBUF;
     // ???? read the additional number of garbage receive values off the RX FIFO to clear out the RX FIFO
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
     DELAY_US(10); // Delay 10us to allow time for the MPU-2950 to get ready for next transfer.
+
+    //Step 3.
     // perform a multiple 16-bit transfer to initialize MPU-9250 registers 0x23,0x24,0x25,0x26
     // 0x27, 0x28, 0x29.
     // some code is given, most you have to fill you yourself.
     GpioDataRegs.GPCCLEAR.bit.GPIO66 = 1; // Slave Select Low
     // Perform the number of needed writes to SPITXBUF to write to all 7 registers
     // To address 00x23 write 0x00
-    SpibRegs.SPITXBUF = (0x2300 | 0x0000);
+    SpibRegs.SPITXBUF = 0x2300;
     // To address 00x24 write 0x40
     // To address 00x25 write 0x8C
     SpibRegs.SPITXBUF = 0x408C; // autoincrementing the register, this sends to 24 and 25
@@ -573,18 +640,21 @@ void setupSpib(void){
     // wait for the correct number of 16-bit values to be received into the RX FIFO
     while(SpibRegs.SPIFFRX.bit.RXFFST != 7);
     GpioDataRegs.GPCSET.bit.GPIO66 = 1; // Slave Select High
-    temp = SpibRegs.SPIRXBUF;
-    temp = SpibRegs.SPIRXBUF;
-    temp = SpibRegs.SPIRXBUF;
-    temp = SpibRegs.SPIRXBUF;
-    temp = SpibRegs.SPIRXBUF;
-    temp = SpibRegs.SPIRXBUF;
-    temp = SpibRegs.SPIRXBUF;
     // ???? read the additional number of garbage receive values off the RX FIFO to clear out the RX FIFO
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
+    temp = SpibRegs.SPIRXBUF;
     DELAY_US(10); // Delay 10us to allow time for the MPU-2950 to get ready for next transfer.
+
+    //Step 4.
     // perform a single 16-bit transfer to initialize MPU-9250 register 0x2A
     GpioDataRegs.GPCCLEAR.bit.GPIO66 = 1;
     // Write to address 0x2A the value 0x81
+    SpibRegs.SPITXBUF = 0x2A81;
     // wait for one byte to be received
     while(SpibRegs.SPIFFRX.bit.RXFFST !=1);
     GpioDataRegs.GPCSET.bit.GPIO66 = 1;
