@@ -51,6 +51,8 @@ float dan_adc2_volts = 0; //LLA + SK: Ex 2) DAN28027 ADC2 (joystick Y) in volts
 float scaled_accelx = 0; float scaled_accely = 0; float scaled_accelz = 0;
 float scaled_gyrox = 0; float scaled_gyroy = 0; float scaled_gyroz = 0; int16_t temperature = 0;
 
+
+
 void setupSpib(void);
 void main(void)
 {
@@ -701,37 +703,37 @@ void setupSpib(void){
     temp = SpibRegs.SPIRXBUF;
     DELAY_US(10);
     GpioDataRegs.GPCCLEAR.bit.GPIO66 = 1;
-    SpibRegs.SPITXBUF = (0x7700 | 0x0000); // 0x7700
+    SpibRegs.SPITXBUF = (0x7700 | 0x00E9); // 0x7700
     while(SpibRegs.SPIFFRX.bit.RXFFST !=1);
     GpioDataRegs.GPCSET.bit.GPIO66 = 1;
     temp = SpibRegs.SPIRXBUF;
     DELAY_US(10);
     GpioDataRegs.GPCCLEAR.bit.GPIO66 = 1;
-    SpibRegs.SPITXBUF = (0x7800 | 0x0000); // 0x7800
+    SpibRegs.SPITXBUF = (0x7800 | 0x0028); // 0x7800
     while(SpibRegs.SPIFFRX.bit.RXFFST !=1);
     GpioDataRegs.GPCSET.bit.GPIO66 = 1;
     temp = SpibRegs.SPIRXBUF;
     DELAY_US(10);
     GpioDataRegs.GPCCLEAR.bit.GPIO66 = 1;
-    SpibRegs.SPITXBUF = (0x7A00 | 0x0000); // 0x7A00
+    SpibRegs.SPITXBUF = (0x7A00 | 0x0010); // 0x7A00
     while(SpibRegs.SPIFFRX.bit.RXFFST !=1);
     GpioDataRegs.GPCSET.bit.GPIO66 = 1;
     temp = SpibRegs.SPIRXBUF;
     DELAY_US(10);
     GpioDataRegs.GPCCLEAR.bit.GPIO66 = 1;
-    SpibRegs.SPITXBUF = (0x7B00 | 0x0000); // 0x7B00
+    SpibRegs.SPITXBUF = (0x7B00 | 0x00FA); // 0x7B00
     while(SpibRegs.SPIFFRX.bit.RXFFST !=1);
     GpioDataRegs.GPCSET.bit.GPIO66 = 1;
     temp = SpibRegs.SPIRXBUF;
     DELAY_US(10);
     GpioDataRegs.GPCCLEAR.bit.GPIO66 = 1;
-    SpibRegs.SPITXBUF = (0x7D00 | 0x0000); // 0x7D00
+    SpibRegs.SPITXBUF = (0x7D00 | 0x0024); // 0x7D00
     while(SpibRegs.SPIFFRX.bit.RXFFST !=1);
     GpioDataRegs.GPCSET.bit.GPIO66 = 1;
     temp = SpibRegs.SPIRXBUF;
     DELAY_US(10);
     GpioDataRegs.GPCCLEAR.bit.GPIO66 = 1;
-    SpibRegs.SPITXBUF = (0x7E00 | 0x0000); // 0x7E00
+    SpibRegs.SPITXBUF = (0x7E00 | 0x006E); // 0x7E00
     while(SpibRegs.SPIFFRX.bit.RXFFST !=1);
     GpioDataRegs.GPCSET.bit.GPIO66 = 1;
     temp = SpibRegs.SPIRXBUF;
