@@ -101,7 +101,23 @@ float b[22] = {-4.3821884069440866e-04,
 	3.1406253912868204e-03,
 	6.0807670026235064e-04,
 	-4.3821884069440866e-04};
+
+float LeftWheel = 0;
+float RightWheel = 0;
+
+float LW_RadperMeter = 5.70*2;
+float RW_RadperMeter = 5.70*2;
+float LW_dist = 0;
+float RW_dist = 0;
+
+
+
+
 __interrupt void ADCA_ISR (void);
+void init_eQEPs(void);
+float readEncLeft(void);
+float readEncRight(void);
+
 void main(void)
 {
     // PLL, WatchDog, enable Peripheral Clocks
@@ -326,6 +342,7 @@ void main(void)
     CpuTimer2Regs.TCR.all = 0x4000;
 
 	init_serialSCIA(&SerialA,115200);
+    init_eQEPs();
     setupSpib();
 
     //SK Set up EPWM5 setup from lab 4 copied
@@ -461,7 +478,10 @@ void main(void)
     {
         if (UARTPrint == 1 ) {
 			//serial_printf(&SerialA,"Num Timer2:%ld Num SerialRX: %ld\r\n",numTimer2calls,numRXA);
-			serial_printf(&SerialA,"a:%.3f,%.3f,%.3f  g:%.3f,%.3f,%.3f\r\n",accelx,accely,accelz,gyrox,gyroy,gyroz);
+			//serial_printf(&SerialA,"a:%.3f,%.3f,%.3f  g:%.3f,%.3f,%.3f\r\n",accelx,accely,accelz,gyrox,gyroy,gyroz);
+            serial_printf(&SerialA,"LW Rad %.2f RW Rad %.2f\r\n",LeftWheel,RightWheel);
+            serial_printf(&SerialA,"LW Dist %.2f RW Dist %.2f\r\n",LW_dist,RW_dist);
+
 			serial_printf(&SerialA,"D1 %ld D2 %ld",dis_1,dis_3);
             serial_printf(&SerialA," St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3);
 			serial_printf(&SerialA,"JoyX %.2f JoyY %.2f\r\n",yk0,yk1);
@@ -481,9 +501,13 @@ __interrupt void SWI_isr(void) {
     EINT;                                 // Clear INTM to enable interrupts
 	
     // Insert SWI ISR Code here.......
-	
+    LeftWheel = readEncLeft();
+    RightWheel = readEncRight();
+
+    LW_dist = LeftWheel/LW_RadperMeter;
+    RW_dist = RightWheel/RW_RadperMeter;
     numSWIcalls++;
-    
+
     DINT;
 
 }
@@ -866,6 +890,68 @@ __interrupt void ADCA_ISR (void) {
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
 }
 
+void init_eQEPs(void) {
+    // setup eQEP1 pins for input
+    EALLOW;
+    //Disable internal pull-up for the selected output pins for reduced power consumption
+    GpioCtrlRegs.GPAPUD.bit.GPIO20 = 1; // Disable pull-up on GPIO20 (EQEP1A)
+    GpioCtrlRegs.GPAPUD.bit.GPIO21 = 1; // Disable pull-up on GPIO21 (EQEP1B)
+    GpioCtrlRegs.GPAQSEL2.bit.GPIO20 = 2; // Qual every 6 samples
+    GpioCtrlRegs.GPAQSEL2.bit.GPIO21 = 2; // Qual every 6 samples
+    EDIS;
+    // This specifies which of the possible GPIO pins will be EQEP1 functional pins.
+    // Comment out other unwanted lines.
+    GPIO_SetupPinMux(20, GPIO_MUX_CPU1, 1);
+    GPIO_SetupPinMux(21, GPIO_MUX_CPU1, 1);
+    EQep1Regs.QEPCTL.bit.QPEN = 0; // make sure eqep in reset
+    EQep1Regs.QDECCTL.bit.QSRC = 0; // Quadrature count mode
+    EQep1Regs.QPOSCTL.all = 0x0; // Disable eQep Position Compare
+    EQep1Regs.QCAPCTL.all = 0x0; // Disable eQep Capture
+    EQep1Regs.QEINT.all = 0x0; // Disable all eQep interrupts
+    EQep1Regs.QPOSMAX = 0xFFFFFFFF; // use full range of the 32 bit count
+    EQep1Regs.QEPCTL.bit.FREE_SOFT = 2; // EQep uneffected by emulation suspend in Code Composer
+    EQep1Regs.QPOSCNT = 0;
+    EQep1Regs.QEPCTL.bit.QPEN = 1; // Enable EQep
+    // setup QEP2 pins for input
+    EALLOW;
+    //Disable internal pull-up for the selected output pinsfor reduced power consumption
+    GpioCtrlRegs.GPBPUD.bit.GPIO54 = 1; // Disable pull-up on GPIO54 (EQEP2A)
+    GpioCtrlRegs.GPBPUD.bit.GPIO55 = 1; // Disable pull-up on GPIO55 (EQEP2B)
+    GpioCtrlRegs.GPBQSEL2.bit.GPIO54 = 2; // Qual every 6 samples
+    GpioCtrlRegs.GPBQSEL2.bit.GPIO55 = 2; // Qual every 6 samples
+    EDIS;
+    GPIO_SetupPinMux(54, GPIO_MUX_CPU1, 5); // set GPIO54 and eQep2A
+    GPIO_SetupPinMux(55, GPIO_MUX_CPU1, 5); // set GPIO54 and eQep2B
+    EQep2Regs.QEPCTL.bit.QPEN = 0; // make sure qep reset
+    EQep2Regs.QDECCTL.bit.QSRC = 0; // Quadrature count mode
+    EQep2Regs.QPOSCTL.all = 0x0; // Disable eQep Position Compare
+    EQep2Regs.QCAPCTL.all = 0x0; // Disable eQep Capture
+    EQep2Regs.QEINT.all = 0x0; // Disable all eQep interrupts
+    EQep2Regs.QPOSMAX = 0xFFFFFFFF; // use full range of the 32 bit count.
+    EQep2Regs.QEPCTL.bit.FREE_SOFT = 2; // EQep uneffected by emulation suspend
+    EQep2Regs.QPOSCNT = 0;
+    EQep2Regs.QEPCTL.bit.QPEN = 1; // Enable EQep
+    }
+float readEncLeft(void) {
+    int32_t raw = 0;
+    uint32_t QEP_maxvalue = 0xFFFFFFFFU; //4294967295U
+    raw = EQep1Regs.QPOSCNT;
+    if (raw >= QEP_maxvalue/2) raw -= QEP_maxvalue; // I don't think this is needed and never true
+        // 100 slits in the encoder disk so 100 square waves per one revolution of the
+        // DC motor's back shaft. Then Quadrature Decoder mode multiplies this by 4 so 400 counts/one rev
+        // of the DC motor's back shaft. Then the gear motor's gear ratio is 30:1.
+    return (raw*(-TWOPI/12000));
+}
+float readEncRight(void) {
+    int32_t raw = 0;
+    uint32_t QEP_maxvalue = 0xFFFFFFFFU; //4294967295U -1 32bit signed int
+    raw = EQep2Regs.QPOSCNT;
+    if (raw >= QEP_maxvalue/2) raw -= QEP_maxvalue; // I don't think this is needed and never true
+        // 100 slits in the encoder disk so 100 square waves per one revolution of the
+        // DC motor's back shaft. Then Quadrature Decoder mode multiplies this by 4 so 400 counts/one rev
+        // of the DC motor's back shaft. Then the gear motor's gear ratio is 30:1.
+    return (raw*(TWOPI/12000));
+}
 
 // Exercise 4 LLA + SK: first ADCB1 ISR, microphone sampled at 4000Hz (EPWM7) and filtered with the
 // 31st order 500Hz low-pass (b1). Commented out and replaced by the band-pass version below.
