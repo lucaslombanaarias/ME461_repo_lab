@@ -77,7 +77,6 @@ float xk1 = 0;
 float xk0_array[22] = {0};
 float xk1_array[22] = {0};
 
-float yk = 0;
 float yk0 = 0;
 float yk1 = 0;
 float b[22] = {-4.3821884069440866e-04,
@@ -102,7 +101,7 @@ float b[22] = {-4.3821884069440866e-04,
 	3.1406253912868204e-03,
 	6.0807670026235064e-04,
 	-4.3821884069440866e-04};
-
+__interrupt void ADCA_ISR (void);
 void main(void)
 {
     // PLL, WatchDog, enable Peripheral Clocks
@@ -301,6 +300,8 @@ void main(void)
     PieVectTable.SCIC_TX_INT = &TXCINT_data_sent;
     PieVectTable.SCID_TX_INT = &TXDINT_data_sent;
     PieVectTable.SPIB_RX_INT = &SPIB_isr;
+    PieVectTable.ADCA1_INT = &ADCA_ISR; // ex1
+
 
     PieVectTable.EMIF_ERROR_INT = &SWI_isr;
 
@@ -442,6 +443,10 @@ void main(void)
     PieCtrlRegs.PIEIER9.bit.INTx7 = 1;
     // Enable the CAN interrupt signal
     CanbRegs.CAN_GLB_INT_EN.bit.GLBINT0_EN = 1;
+
+    //LLA + SK: enable ADCB1, PIE interrupt 1.2 from Table 3-2 PIE channel mapping
+    PieCtrlRegs.PIEIER1.bit.INTx1 = 1;
+
 	
 	init_serialSCIC(&SerialC,115200);
 	init_serialSCID(&SerialD,115200);
@@ -459,7 +464,7 @@ void main(void)
 			serial_printf(&SerialA,"a:%.3f,%.3f,%.3f  g:%.3f,%.3f,%.3f\r\n",accelx,accely,accelz,gyrox,gyroy,gyroz);
 			serial_printf(&SerialA,"D1 %ld D2 %ld",dis_1,dis_3);
             serial_printf(&SerialA," St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3);
-			serial_printf(&SerialA,"JoyX %.2f JoyY %.2f",yk0,yk1);
+			serial_printf(&SerialA,"JoyX %.2f JoyY %.2f\r\n",yk0,yk1);
             UARTPrint = 0;
         }
     }
@@ -836,14 +841,6 @@ __interrupt void ADCA_ISR (void) {
         xk1_array[i] = xk1_array[i-1];
     }
 
-    // Here write yk to DACA channel
-    // setDACA(yk0); // LLA + SK: not needed, Exercise 3 only prints to Tera Term
-    // setDACA(yk1);
-    adcacount++;
-    // Print the joystick voltages to Tera Term every 100ms (100 samples at 1ms)
-    if (adcacount % 100 == 0) {
-			UARTPrint = 1;
-    }     
     //EX 1) cut from timer0 isr SK 
     //Clear GPIO9 Low to act as a Slave Select. Right now, just to scope. Later to select DAN28027 chip
     //GpioDataRegs.GPACLEAR.bit.GPIO9 = 1;
