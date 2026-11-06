@@ -110,13 +110,23 @@ float RW_RadperMeter = 5.70*2;
 float LW_dist = 0;
 float RW_dist = 0;
 
+float uLeft = 5.0;
+float uRight = 5.0;
+float PosLeft_K = 0;
+float PosLeft_K_1 = 0;
+float VLeftK = 0;
 
+float PosRight_K = 0;
+float PosRight_K_1 = 0;
+float VRightK = 0;
 
-
+//predefinitions!
 __interrupt void ADCA_ISR (void);
 void init_eQEPs(void);
 float readEncLeft(void);
 float readEncRight(void);
+void setEPWM2A(float controleffort);
+void setEPWM2B(float controleffort);
 
 void main(void)
 {
@@ -345,6 +355,25 @@ void main(void)
     init_eQEPs();
     setupSpib();
 
+    // Set up EPWM2 from lab 3 copied
+    // Exercise 2 SK + LLA: EPWM2A/B setup to drive the DC motors with a 20kHz PWM signal (copied from the EPWM12A setup)
+    // EPWM2A (GPIO2) drives the right motor, EPWM2B (GPIO3) drives the left motor. The PWM drives the H-bridge
+    // direction pin: 50% duty = zero average = stopped, 100% = full torque forward, 0% = full torque backward,
+    // 75% = forward at 50% torque. 20kHz is too fast for the motor to follow, so it only responds to the average.
+    EPwm2Regs.TBPHS.bit.TBPHS = 0; //set the phase to zero
+    EPwm2Regs.TBCTL.bit.CTRMODE = 0; //count up mode
+    EPwm2Regs.TBCTL.bit.FREE_SOFT = 3; //free run, so the PWM keeps running when a breakpoint stops the code
+    EPwm2Regs.TBCTL.bit.PHSEN = 0; //disable phase loading
+    EPwm2Regs.TBCTL.bit.CLKDIV = 0; //clock divide by 1
+    EPwm2Regs.TBCTR = 0; //start the time base counter at 0
+    EPwm2Regs.TBPRD = 2500; //set period to 50 microseconds (50MHz / 2500 = 20kHz)
+    EPwm2Regs.CMPA.bit.CMPA = 0; // A: Initially start the duty cycle at 0%. 
+    EPwm2Regs.CMPB.bit.CMPB = 0; // B: Initially start the duty cycle at 0%. 
+    EPwm2Regs.AQCTLA.bit.CAU = 1; // A: signal pin be cleared when the TBCTR register reaches the value in CMPA
+    EPwm2Regs.AQCTLB.bit.CBU = 1; // B: signal pin be cleared when the TBCTR register reaches the value in CMPB
+    EPwm2Regs.AQCTLA.bit.ZRO = 2; // A: pin be set when the TBCTR register is zero
+    EPwm2Regs.AQCTLB.bit.ZRO = 2; // B: pin be set when the TBCTR register is zero
+
     //SK Set up EPWM5 setup from lab 4 copied
     EALLOW;
     EPwm5Regs.ETSEL.bit.SOCAEN = 0; // Disable SOC on A group
@@ -439,6 +468,12 @@ void main(void)
     EDIS;
 
     //END OF SETTING UP THE ADCA 
+
+    // Exercise 3 SK: set the PinMux so EPWM2A is used instead of GPIO2 (mux index 1)
+    GPIO_SetupPinMux(2, GPIO_MUX_CPU1, 1); //GPIO PinName, CPU, Mux Index
+
+    // Exercise 3 Sk LLA: set the PinMux so EPWM2B is used instead of GPIO3 (mux index 1)
+    GPIO_SetupPinMux(3, GPIO_MUX_CPU1, 1); //GPIO PinName, CPU, Mux Index
 	
     // Enable CPU int1 which is connected to CPU-Timer 0, CPU int13
     // which is connected to CPU-Timer 1, and CPU int 14, which is connected
@@ -479,12 +514,14 @@ void main(void)
         if (UARTPrint == 1 ) {
 			//serial_printf(&SerialA,"Num Timer2:%ld Num SerialRX: %ld\r\n",numTimer2calls,numRXA);
 			//serial_printf(&SerialA,"a:%.3f,%.3f,%.3f  g:%.3f,%.3f,%.3f\r\n",accelx,accely,accelz,gyrox,gyroy,gyroz);
-            serial_printf(&SerialA,"LW Rad %.2f RW Rad %.2f\r\n",LeftWheel,RightWheel);
-            serial_printf(&SerialA,"LW Dist %.2f RW Dist %.2f\r\n",LW_dist,RW_dist);
-
-			serial_printf(&SerialA,"D1 %ld D2 %ld",dis_1,dis_3);
-            serial_printf(&SerialA," St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3);
+			//serial_printf(&SerialA,"D1 %ld D2 %ld",dis_1,dis_3);
+            serial_printf(&SerialA,"St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3);
 			serial_printf(&SerialA,"JoyX %.2f JoyY %.2f\r\n",yk0,yk1);
+
+            //serial_printf(&SerialA,"LW Rad %.2f RW Rad %.2f\r\n",LeftWheel,RightWheel);
+            serial_printf(&SerialA,"LW Dist %.2f RW Dist %.2f\r\n",LW_dist,RW_dist);
+            serial_printf(&SerialA,"uL %.2f uR %.2f vL %.2f vR %.2f\r\n",uLeft, uRight, VLeftK, VRightK);
+
             UARTPrint = 0;
         }
     }
@@ -506,6 +543,18 @@ __interrupt void SWI_isr(void) {
 
     LW_dist = LeftWheel/LW_RadperMeter;
     RW_dist = RightWheel/RW_RadperMeter;
+
+    PosLeft_K = LW_dist;
+    VLeftK = (PosLeft_K - PosLeft_K_1)/0.004;
+    VRightK = (PosRight_K - PosRight_K_1)/0.004;
+
+    setEPWM2A(uRight);
+    setEPWM2B(uLeft);
+
+    PosLeft_K_1 = PosLeft_K;
+    PosRight_K_1 = PosRight_K;
+
+
     numSWIcalls++;
 
     DINT;
@@ -953,36 +1002,25 @@ float readEncRight(void) {
     return (raw*(TWOPI/12000));
 }
 
-// Exercise 4 LLA + SK: first ADCB1 ISR, microphone sampled at 4000Hz (EPWM7) and filtered with the
-// 31st order 500Hz low-pass (b1). Commented out and replaced by the band-pass version below.
-// GPIO52 goes high at the start and low at the end, so the pulse width on the logic analyzer is the ISR run time.
-//adcb pie interrupt
-// __interrupt void ADCB_ISR (void) {
-//     GpioDataRegs.GPBSET.bit.GPIO52 = 1;
-//     adcbresult = AdcbResultRegs.ADCRESULT0;
-//     // Here convert the microphone reading (ADCINB4) to volts
-//     xkb = adcbresult* (3.0/4096.0);
 
-//     xkb_array[0] = xkb;
+void setEPWM2A(float controleffort) {
+    //saturate control effort to -10..10
+    if (controleffort < -10.0) controleffort = -10.0;
+    else if (controleffort > 10.0) controleffort = 10.0;
 
-//     ykb = 0;
-//     for (int i =0; i<=31;i++){
-//         ykb += b1[i]*xkb_array[i];
-//     }
+    //linearly scale -10..10 to 0..1 duty cycle
+    float duty = (controleffort / 10.0) * 0.50 + 0.50;
 
-//     for (int i = 31; i>0;i--){
-//         xkb_array[i] = xkb_array[i-1];
-//     }
+    EPwm2Regs.CMPA.bit.CMPA = duty*EPwm2Regs.TBPRD; //set duty cycle (float to int truncates)
+}
+void setEPWM2B(float controleffort) {
+    controleffort = -controleffort; //flip sign so the left motor spins the same way as the right
+    //saturate control effort to -10..10
+    if (controleffort < -10.0) controleffort = -10.0;
+    else if (controleffort > 10.0) controleffort = 10.0;
 
-//     // Here write yk to DACA channel
-//     //setDACA(ykb);
-//     // Print ADCIND0 and ADCIND1’s voltage value to Tera Term every 100ms
-//     adcbcount++;
-//     // Print ADCIND0’s voltage value to Tera Term every 100ms
-//     if (adcbcount % 100 == 0) {
-// 			//UARTPrint = 1;
-//     }     
-//     AdcbRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //clear interrupt flag
-//     PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
-//     GpioDataRegs.GPBCLEAR.bit.GPIO52 = 1;
-// }
+    //linearly scale -10..10 to 0..1 duty cycle
+    float duty = (controleffort / 10.0) * 0.50 + 0.50;
+
+    EPwm2Regs.CMPB.bit.CMPB = duty*EPwm2Regs.TBPRD; //set duty cycle (float to int truncates)
+}
