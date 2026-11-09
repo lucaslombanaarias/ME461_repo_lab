@@ -1,7 +1,20 @@
 //#############################################################################
-// FILE:   LAB6starter_main.c
+// FILE:   LAB6_main.c
 //
-// TITLE:  Lab6 Starter
+// TITLE:  ME 461 Lab 6, DC Motor Speed Control
+//
+// LLA + SK: Which code goes with which exercise
+//   Ex 1) EPWM5 triggers ADCA every 1 ms. ADCA_ISR filters the joystick and starts
+//         the IMU read. SPIB_isr posts SWI_isr every 4 ms.
+//   Ex 2) init_eQEPs(), readEncLeft(), readEncRight(). Wheel angle (rad) and distance (m).
+//   Ex 3) setEPWM2A/B drive the motors. SWI_isr finds each wheel's speed (m/s).
+//
+// LLA + SK: What we learned
+//   - Chaining interrupts (EPWM5 -> ADCA -> SPIB -> SWI) means sensors are fresh before control runs.
+//   - SWI_isr is low priority, so hardware interrupts can cut in while it runs.
+//   - Encoder: 100 slits x 4 (quadrature) x 30 (gears) = 12000 counts per wheel turn.
+//   - Speed = (position now - position 4 ms ago) / 0.004.
+//   - Check motor and encoder signs before building a controller.
 //#############################################################################
 
 // Included Files
@@ -66,12 +79,13 @@ float gyrox = 0;
 float gyroy = 0;
 float gyroz = 0;
 
-// Exercise 1) LLA + SK: raw ADCA results for the joystick (ADCINA2, ADCINA3) and ADCA1 ISR count
+// LLA + SK: Ex 1) raw joystick ADC values
 int16_t adca0result;
 int16_t adca1result;
 int32_t adcacount;
 
 int32_t SpibNumCalls = 0;
+// LLA + SK: Ex 1) joystick volts (xk) and filtered volts (yk)
 float xk0 = 0;
 float xk1 = 0;
 float xk0_array[22] = {0};
@@ -79,6 +93,7 @@ float xk1_array[22] = {0};
 
 float yk0 = 0;
 float yk1 = 0;
+// LLA + SK: Ex 1) 21st order low pass filter from Lab 4
 float b[22] = {-4.3821884069440866e-04,
 	6.0807670026235064e-04,
 	3.1406253912868204e-03,
@@ -102,16 +117,21 @@ float b[22] = {-4.3821884069440866e-04,
 	6.0807670026235064e-04,
 	-4.3821884069440866e-04};
 
+// LLA + SK: Ex 2) wheel angles (rad)
 float LeftWheel = 0;
 float RightWheel = 0;
 
+// LLA + SK: Ex 2) rad per meter. Pushed the robot 0.5 m and read 5.70 rad
 float LW_RadperMeter = 5.70*2;
 float RW_RadperMeter = 5.70*2;
+// LLA + SK: Ex 2) wheel distance (m)
 float LW_dist = 0;
 float RW_dist = 0;
 
+// LLA + SK: Ex 3) motor commands, -10 to 10
 float uLeft = 5.0;
 float uRight = 5.0;
+// LLA + SK: Ex 3) position now (K), 4 ms ago (K_1), and speed (m/s)
 float PosLeft_K = 0;
 float PosLeft_K_1 = 0;
 float VLeftK = 0;
@@ -120,7 +140,7 @@ float PosRight_K = 0;
 float PosRight_K_1 = 0;
 float VRightK = 0;
 
-//predefinitions!
+// LLA + SK: our function predefinitions
 __interrupt void ADCA_ISR (void);
 void init_eQEPs(void);
 float readEncLeft(void);
@@ -326,7 +346,7 @@ void main(void)
     PieVectTable.SCIC_TX_INT = &TXCINT_data_sent;
     PieVectTable.SCID_TX_INT = &TXDINT_data_sent;
     PieVectTable.SPIB_RX_INT = &SPIB_isr;
-    PieVectTable.ADCA1_INT = &ADCA_ISR; // ex1
+    PieVectTable.ADCA1_INT = &ADCA_ISR; // LLA + SK: Ex 1) ADCA1 runs ADCA_ISR
 
 
     PieVectTable.EMIF_ERROR_INT = &SWI_isr;
@@ -352,29 +372,26 @@ void main(void)
     CpuTimer2Regs.TCR.all = 0x4000;
 
 	init_serialSCIA(&SerialA,115200);
-    init_eQEPs();
+    init_eQEPs(); // LLA + SK: Ex 2) encoder setup
     setupSpib();
 
-    // Set up EPWM2 from lab 3 copied
-    // Exercise 2 SK + LLA: EPWM2A/B setup to drive the DC motors with a 20kHz PWM signal (copied from the EPWM12A setup)
-    // EPWM2A (GPIO2) drives the right motor, EPWM2B (GPIO3) drives the left motor. The PWM drives the H-bridge
-    // direction pin: 50% duty = zero average = stopped, 100% = full torque forward, 0% = full torque backward,
-    // 75% = forward at 50% torque. 20kHz is too fast for the motor to follow, so it only responds to the average.
+    // LLA + SK: Ex 3) EPWM2 from Lab 3, 20 kHz PWM for the motors
+    // EPWM2A = right motor, EPWM2B = left motor. 50% duty = stopped
     EPwm2Regs.TBPHS.bit.TBPHS = 0; //set the phase to zero
     EPwm2Regs.TBCTL.bit.CTRMODE = 0; //count up mode
-    EPwm2Regs.TBCTL.bit.FREE_SOFT = 3; //free run, so the PWM keeps running when a breakpoint stops the code
+    EPwm2Regs.TBCTL.bit.FREE_SOFT = 3; //free run, keeps going at breakpoints
     EPwm2Regs.TBCTL.bit.PHSEN = 0; //disable phase loading
     EPwm2Regs.TBCTL.bit.CLKDIV = 0; //clock divide by 1
-    EPwm2Regs.TBCTR = 0; //start the time base counter at 0
-    EPwm2Regs.TBPRD = 2500; //set period to 50 microseconds (50MHz / 2500 = 20kHz)
-    EPwm2Regs.CMPA.bit.CMPA = 0; // A: Initially start the duty cycle at 0%. 
-    EPwm2Regs.CMPB.bit.CMPB = 0; // B: Initially start the duty cycle at 0%. 
-    EPwm2Regs.AQCTLA.bit.CAU = 1; // A: signal pin be cleared when the TBCTR register reaches the value in CMPA
-    EPwm2Regs.AQCTLB.bit.CBU = 1; // B: signal pin be cleared when the TBCTR register reaches the value in CMPB
-    EPwm2Regs.AQCTLA.bit.ZRO = 2; // A: pin be set when the TBCTR register is zero
-    EPwm2Regs.AQCTLB.bit.ZRO = 2; // B: pin be set when the TBCTR register is zero
+    EPwm2Regs.TBCTR = 0; //start the counter at 0
+    EPwm2Regs.TBPRD = 2500; //50MHz / 2500 = 20kHz
+    EPwm2Regs.CMPA.bit.CMPA = 0; // A: start at 0% duty
+    EPwm2Regs.CMPB.bit.CMPB = 0; // B: start at 0% duty
+    EPwm2Regs.AQCTLA.bit.CAU = 1; // A: clear pin at CMPA
+    EPwm2Regs.AQCTLB.bit.CBU = 1; // B: clear pin at CMPB
+    EPwm2Regs.AQCTLA.bit.ZRO = 2; // A: set pin at zero
+    EPwm2Regs.AQCTLB.bit.ZRO = 2; // B: set pin at zero
 
-    //SK Set up EPWM5 setup from lab 4 copied
+    // LLA + SK: Ex 1) EPWM5 from Lab 4, triggers ADCA every 1 ms
     EALLOW;
     EPwm5Regs.ETSEL.bit.SOCAEN = 0; // Disable SOC on A group
     EPwm5Regs.TBCTL.bit.CTRMODE = 3; // freeze counter
@@ -384,7 +401,7 @@ void main(void)
     EPwm5Regs.TBPHS.bit.TBPHS = 0x0000; // Phase is 0
     EPwm5Regs.TBCTL.bit.PHSEN = 0; // Disable phase loading
     EPwm5Regs.TBCTL.bit.CLKDIV = 0; // divide by 1 50Mhz Clock
-    EPwm5Regs.TBPRD = 50000; // Set Period to 1ms sample. Input clock is 50MHz. (LLA + SK: 50MHz / 50000 = 1000Hz)
+    EPwm5Regs.TBPRD = 50000; // 1 ms period (50MHz / 50000 = 1kHz)
     // Notice here that we are not setting CMPA or CMPB because we are not using the PWM signal
     EPwm5Regs.ETSEL.bit.SOCAEN = 1; //enable SOCA
     EPwm5Regs.TBCTL.bit.CTRMODE = 0; //unfreeze, and enter up count mode
@@ -392,7 +409,7 @@ void main(void)
     //end of EPWM5 setup
 
 
-    //EX 1) SK + LLA: Setting up ADCA copied from Lab 4 jusst like everythign tbh
+    // LLA + SK: Ex 1) ADC setup from Lab 4
     EALLOW;
     //write configurations for all ADCs ADCA, ADCB, ADCC, ADCD
     AdcaRegs.ADCCTL2.bit.PRESCALE = 6; //set ADCCLK divider to /4
@@ -416,64 +433,31 @@ void main(void)
     //delay for 1ms to allow ADC time to power up
     DELAY_US(1000);
     //Select the channels to convert and end of conversion flag
-    //Many statements commented out, To be used when using ADCA or ADCB.    ME 461 4
-    // Exercise 3 LLA + SK: ADCA samples the joystick, SOC0 = ADCINA2, SOC1 = ADCINA3, both triggered by EPWM5 every 1ms
-    AdcaRegs.ADCSOC0CTL.bit.CHSEL = 2; //SOC0 converts ADCINA2 (joystick)
+    // LLA + SK: Ex 1) ADCA reads the joystick. SOC0 = A2 (X), SOC1 = A3 (Y), both triggered by EPWM5
+    AdcaRegs.ADCSOC0CTL.bit.CHSEL = 2; //SOC0 converts ADCINA2 (joystick X)
     AdcaRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    AdcaRegs.ADCSOC0CTL.bit.TRIGSEL = 0x0D;// EPWM5 ADCSOCA (trigger 13 = 0x0D) will trigger SOC0
-    AdcaRegs.ADCSOC1CTL.bit.CHSEL = 3; //SOC1 converts ADCINA3 (joystick)
+    AdcaRegs.ADCSOC0CTL.bit.TRIGSEL = 0x0D;// EPWM5 ADCSOCA (13 = 0x0D) triggers SOC0
+    AdcaRegs.ADCSOC1CTL.bit.CHSEL = 3; //SOC1 converts ADCINA3 (joystick Y)
     AdcaRegs.ADCSOC1CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    AdcaRegs.ADCSOC1CTL.bit.TRIGSEL =  0x0D;// EPWM5 ADCSOCA will trigger SOC1
-    AdcaRegs.ADCINTSEL1N2.bit.INT1SEL = 1; //SOC1 is the last converted, so ADCA1 flags after both channels are done
+    AdcaRegs.ADCSOC1CTL.bit.TRIGSEL =  0x0D;// EPWM5 ADCSOCA triggers SOC1
+    AdcaRegs.ADCINTSEL1N2.bit.INT1SEL = 1; //SOC1 is last, so ADCA1 fires after both are done
     AdcaRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
     AdcaRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
 
-    // Exercise 4 LLA + SK: ADCB samples the microphone on ADCINB4, only SOC0 is needed, triggered by EPWM7
+    // LLA + SK: ADCB microphone from Lab 4. Not used in Lab 6 (EPWM7 is not set up)
     AdcbRegs.ADCSOC0CTL.bit.CHSEL = 4; //SOC0 converts ADCINB4 (microphone)
     AdcbRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    AdcbRegs.ADCSOC0CTL.bit.TRIGSEL = 0x11; // EPWM7 ADCSOCA (trigger 17 = 0x11) will trigger SOC0
-    // AdcbRegs.ADCSOC1CTL.bit.CHSEL = ???; //SOC1 will convert Channel you choose Does not have to    be B1
-    // AdcbRegs.ADCSOC1CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    // AdcbRegs.ADCSOC1CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA or another trigger you choose will    trigger SOC1
-    // AdcbRegs.ADCSOC2CTL.bit.CHSEL = ???; //SOC2 will convert Channel you choose Does not have to    be B2
-    // AdcbRegs.ADCSOC2CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    // AdcbRegs.ADCSOC2CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA or another trigger you choose will    trigger SOC2
-    // AdcbRegs.ADCSOC3CTL.bit.CHSEL = ???; //SOC3 will convert Channel you choose Does not have to    be B3
-    // AdcbRegs.ADCSOC3CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    // AdcbRegs.ADCSOC3CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA or another trigger you choose will    trigger SOC3
-    AdcbRegs.ADCINTSEL1N2.bit.INT1SEL = 0; //SOC0 is the only (and last) SOC, so it sets the ADCB1 flag
+    AdcbRegs.ADCSOC0CTL.bit.TRIGSEL = 0x11; // EPWM7 ADCSOCA (17 = 0x11) triggers SOC0
+    AdcbRegs.ADCINTSEL1N2.bit.INT1SEL = 0; //SOC0 sets the ADCB1 flag
     AdcbRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
     AdcbRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
-
-    // Exercise 1 LLA + SK: ADCD, SOC0 = ADCIND0, SOC1 = ADCIND1, both triggered by EPWM5 every 1ms.
-    // Currently commented out, so ADCD1 / ADCD_ISR does not run right now.
-    // AdcdRegs.ADCSOC0CTL.bit.CHSEL = 0; // set SOC0 to convert pin D0
-    // AdcdRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    // AdcdRegs.ADCSOC0CTL.bit.TRIGSEL = 0x0D; // EPWM5 ADCSOCA will trigger SOC0  //0D is 13 in hex to dec
-    // AdcdRegs.ADCSOC1CTL.bit.CHSEL = 1; //set SOC1 to convert pin D1
-    // AdcdRegs.ADCSOC1CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    // AdcdRegs.ADCSOC1CTL.bit.TRIGSEL = 0x0D; // EPWM5 ADCSOCA will trigger SOC1
-
-    //SOC2 and SOC3 not used, we only need 2 channels for Exercise 1
-    //AdcdRegs.ADCSOC2CTL.bit.CHSEL = ???; //set SOC2 to convert pin D2
-    //AdcdRegs.ADCSOC2CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    //AdcdRegs.ADCSOC2CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA will trigger SOC2
-    //AdcdRegs.ADCSOC3CTL.bit.CHSEL = ???; //set SOC3 to convert pin D3
-    //AdcdRegs.ADCSOC3CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
-    //AdcdRegs.ADCSOC3CTL.bit.TRIGSEL = ???; // EPWM5 ADCSOCA will trigger SOC3
-
-    // AdcdRegs.ADCINTSEL1N2.bit.INT1SEL = 1; //set to SOC1, the last converted, and it will set INT1 flag ADCD1
-    // AdcdRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
-    // AdcdRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
     EDIS;
 
-    //END OF SETTING UP THE ADCA 
+    //end of ADC setup
 
-    // Exercise 3 SK: set the PinMux so EPWM2A is used instead of GPIO2 (mux index 1)
-    GPIO_SetupPinMux(2, GPIO_MUX_CPU1, 1); //GPIO PinName, CPU, Mux Index
-
-    // Exercise 3 Sk LLA: set the PinMux so EPWM2B is used instead of GPIO3 (mux index 1)
-    GPIO_SetupPinMux(3, GPIO_MUX_CPU1, 1); //GPIO PinName, CPU, Mux Index
+    // LLA + SK: Ex 3) GPIO2 = EPWM2A, GPIO3 = EPWM2B (mux index 1)
+    GPIO_SetupPinMux(2, GPIO_MUX_CPU1, 1);
+    GPIO_SetupPinMux(3, GPIO_MUX_CPU1, 1);
 	
     // Enable CPU int1 which is connected to CPU-Timer 0, CPU int13
     // which is connected to CPU-Timer 1, and CPU int 14, which is connected
@@ -496,7 +480,7 @@ void main(void)
     // Enable the CAN interrupt signal
     CanbRegs.CAN_GLB_INT_EN.bit.GLBINT0_EN = 1;
 
-    //LLA + SK: enable ADCB1, PIE interrupt 1.2 from Table 3-2 PIE channel mapping
+    // LLA + SK: Ex 1) enable ADCA1 in the PIE (group 1, interrupt 1)
     PieCtrlRegs.PIEIER1.bit.INTx1 = 1;
 
 	
@@ -515,12 +499,12 @@ void main(void)
 			//serial_printf(&SerialA,"Num Timer2:%ld Num SerialRX: %ld\r\n",numTimer2calls,numRXA);
 			//serial_printf(&SerialA,"a:%.3f,%.3f,%.3f  g:%.3f,%.3f,%.3f\r\n",accelx,accely,accelz,gyrox,gyroy,gyroz);
 			//serial_printf(&SerialA,"D1 %ld D2 %ld",dis_1,dis_3);
-            serial_printf(&SerialA,"St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3);
-			serial_printf(&SerialA,"JoyX %.2f JoyY %.2f\r\n",yk0,yk1);
+            serial_printf(&SerialA,"St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3); // LLA + SK: Ex 1) CAN sensor status, 0 = good
+			serial_printf(&SerialA,"JoyX %.2f JoyY %.2f\r\n",yk0,yk1); // LLA + SK: Ex 1) filtered joystick (V)
 
-            //serial_printf(&SerialA,"LW Rad %.2f RW Rad %.2f\r\n",LeftWheel,RightWheel);
-            serial_printf(&SerialA,"LW Dist %.2f RW Dist %.2f\r\n",LW_dist,RW_dist);
-            serial_printf(&SerialA,"uL %.2f uR %.2f vL %.2f vR %.2f\r\n",uLeft, uRight, VLeftK, VRightK);
+            //serial_printf(&SerialA,"LW Rad %.2f RW Rad %.2f\r\n",LeftWheel,RightWheel); // LLA + SK: Ex 2) one wheel turn should read 2pi
+            serial_printf(&SerialA,"LW Dist %.2f RW Dist %.2f\r\n",LW_dist,RW_dist); // LLA + SK: Ex 2) wheel distance (m)
+            serial_printf(&SerialA,"uL %.2f uR %.2f vL %.2f vR %.2f\r\n",uLeft, uRight, VLeftK, VRightK); // LLA + SK: Ex 3) motor command and speed (m/s)
 
             UARTPrint = 0;
         }
@@ -537,20 +521,24 @@ __interrupt void SWI_isr(void) {
     asm("       NOP");                    // Wait one cycle
     EINT;                                 // Clear INTM to enable interrupts
 	
-    // Insert SWI ISR Code here.......
+    // LLA + SK: Ex 2) wheel angles (rad) and distances (m)
     LeftWheel = readEncLeft();
     RightWheel = readEncRight();
 
     LW_dist = LeftWheel/LW_RadperMeter;
     RW_dist = RightWheel/RW_RadperMeter;
 
+    // LLA + SK: Ex 3) speed (m/s) = change in position / 4 ms
     PosLeft_K = LW_dist;
+    PosRight_K = RW_dist;
     VLeftK = (PosLeft_K - PosLeft_K_1)/0.004;
     VRightK = (PosRight_K - PosRight_K_1)/0.004;
 
+    // LLA + SK: Ex 3) send the motor commands
     setEPWM2A(uRight);
     setEPWM2B(uLeft);
 
+    // LLA + SK: Ex 3) save positions for next time. They start at 0 like the encoders
     PosLeft_K_1 = PosLeft_K;
     PosRight_K_1 = PosRight_K;
 
@@ -565,6 +553,7 @@ __interrupt void SWI_isr(void) {
 __interrupt void cpu_timer0_isr(void)
 {
     numTimer0calls++;
+    // LLA + SK: Ex 1) the IMU read moved from here to ADCA_ISR
 
 //    if ((numTimer0calls%50) == 0) {
 //        PieCtrlRegs.PIEIFR12.bit.INTx9 = 1;  // Manually cause the interrupt for the SWI
@@ -889,18 +878,19 @@ __interrupt void SPIB_isr(void) {
 }
 
 
+// LLA + SK: Ex 1) runs every 1 ms after both joystick conversions finish
 __interrupt void ADCA_ISR (void) {
     adca0result = AdcaResultRegs.ADCRESULT0;
     adca1result = AdcaResultRegs.ADCRESULT1;
-    // Here convert ADCINA2 (joystick X) and ADCINA3 (joystick Y) to volts
+    // LLA + SK: joystick X (A2) and Y (A3) to volts, 0 to 3 V
     xk0 = adca0result* (3.0/4096.0);
     xk1 = adca1result* (3.0/4096.0);
 
-    // LLA + SK: newest samples go in index 0
+    // LLA + SK: newest sample goes in index 0
     xk0_array[0] = xk0;
     xk1_array[0] = xk1;
 
-    // LLA + SK: FIR filter equation for each axis
+    // LLA + SK: filter both axes
     yk0 = 0;
     yk1 = 0;
     for (int i =0; i<=21;i++){
@@ -908,25 +898,16 @@ __interrupt void ADCA_ISR (void) {
         yk1 += b[i]*xk1_array[i];
     }
 
-    // LLA + SK: save past states, oldest first
+    // LLA + SK: shift old samples back one spot
     for (int i =21; i>0;i--){
         xk0_array[i] = xk0_array[i-1];
         xk1_array[i] = xk1_array[i-1];
     }
 
-    //EX 1) cut from timer0 isr SK 
-    //Clear GPIO9 Low to act as a Slave Select. Right now, just to scope. Later to select DAN28027 chip
-    //GpioDataRegs.GPACLEAR.bit.GPIO9 = 1;
-    //    SpibRegs.SPIFFRX.bit.RXFFIL = 2; // Issue the SPIB_RX_INT when two values are in the RX FIFO
-    //    SpibRegs.SPITXBUF = 0x4A3B; // 0x4A3B and 0xB517 have no special meaning. Wanted to send
-    //    SpibRegs.SPITXBUF = 0xB517; // something so you can see the pattern on the Oscilloscope
-    //    SpibRegs.SPIFFRX.bit.RXFFIL = 3; // Issue the SPIB_RX_INT when two values are in the RX FIFO
-    //    SpibRegs.SPITXBUF = 0xDA;
-    //    SpibRegs.SPITXBUF = 500; // PWM value
-    //    SpibRegs.SPITXBUF = 2200; // PWM Value
-    GpioDataRegs.GPCCLEAR.bit.GPIO66 = 1;
-    SpibRegs.SPIFFRX.bit.RXFFIL = 8;
-    SpibRegs.SPITXBUF = 0xBA00;
+    // LLA + SK: Ex 1) start the IMU read (moved here from Timer0)
+    GpioDataRegs.GPCCLEAR.bit.GPIO66 = 1; // MPU-9250 slave select low
+    SpibRegs.SPIFFRX.bit.RXFFIL = 8; // SPIB_isr runs after 8 words come back
+    SpibRegs.SPITXBUF = 0xBA00; // read starting at 0x3A (accel, temp, gyro)
     SpibRegs.SPITXBUF = 0x0000;
     SpibRegs.SPITXBUF = 0x0000;
     SpibRegs.SPITXBUF = 0x0000;
@@ -986,9 +967,8 @@ float readEncLeft(void) {
     uint32_t QEP_maxvalue = 0xFFFFFFFFU; //4294967295U
     raw = EQep1Regs.QPOSCNT;
     if (raw >= QEP_maxvalue/2) raw -= QEP_maxvalue; // I don't think this is needed and never true
-        // 100 slits in the encoder disk so 100 square waves per one revolution of the
-        // DC motor's back shaft. Then Quadrature Decoder mode multiplies this by 4 so 400 counts/one rev
-        // of the DC motor's back shaft. Then the gear motor's gear ratio is 30:1.
+    // LLA + SK: Ex 2) 100 slits x 4 x 30:1 gears = 12000 counts per wheel turn.
+    // Negative so forward reads positive
     return (raw*(-TWOPI/12000));
 }
 float readEncRight(void) {
@@ -996,13 +976,12 @@ float readEncRight(void) {
     uint32_t QEP_maxvalue = 0xFFFFFFFFU; //4294967295U -1 32bit signed int
     raw = EQep2Regs.QPOSCNT;
     if (raw >= QEP_maxvalue/2) raw -= QEP_maxvalue; // I don't think this is needed and never true
-        // 100 slits in the encoder disk so 100 square waves per one revolution of the
-        // DC motor's back shaft. Then Quadrature Decoder mode multiplies this by 4 so 400 counts/one rev
-        // of the DC motor's back shaft. Then the gear motor's gear ratio is 30:1.
+    // LLA + SK: Ex 2) 12000 counts per wheel turn, so 2pi/12000 rad per count
     return (raw*(TWOPI/12000));
 }
 
 
+// LLA + SK: Ex 3) from Lab 3. Command -10 to 10 -> 0 to 100% duty. EPWM2A = right motor
 void setEPWM2A(float controleffort) {
     //saturate control effort to -10..10
     if (controleffort < -10.0) controleffort = -10.0;
@@ -1013,8 +992,9 @@ void setEPWM2A(float controleffort) {
 
     EPwm2Regs.CMPA.bit.CMPA = duty*EPwm2Regs.TBPRD; //set duty cycle (float to int truncates)
 }
+// LLA + SK: Ex 3) same for the left motor (EPWM2B)
 void setEPWM2B(float controleffort) {
-    controleffort = -controleffort; //flip sign so the left motor spins the same way as the right
+    controleffort = -controleffort; //flip sign so positive is forward on both motors
     //saturate control effort to -10..10
     if (controleffort < -10.0) controleffort = -10.0;
     else if (controleffort > 10.0) controleffort = 10.0;
