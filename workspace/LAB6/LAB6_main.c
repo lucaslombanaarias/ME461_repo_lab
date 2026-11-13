@@ -128,9 +128,14 @@ float RW_RadperMeter = 5.70*2;
 float LW_dist = 0;
 float RW_dist = 0;
 
-// LLA + SK: Ex 3) motor commands, -10 to 10
-float uLeft = 5.0;
-float uRight = 5.0;
+// // LLA + SK: Ex 3) motor commands, -10 to 10
+// float uLeft = 5.0;
+// float uRight = 5.0;
+
+// LLA + SK: Ex 4) controller sets speeds now
+float uLeft = 0.0;
+float uRight = 0.0;
+
 // LLA + SK: Ex 3) position now (K), 4 ms ago (K_1), and speed (m/s)
 float PosLeft_K = 0;
 float PosLeft_K_1 = 0;
@@ -139,6 +144,42 @@ float VLeftK = 0;
 float PosRight_K = 0;
 float PosRight_K_1 = 0;
 float VRightK = 0;
+
+//EX 4) PI Speed Control Variables
+float Vref = 0.5;  //target speed
+float Kp = 3.0; 
+float Ki = 5.0;
+float eLeftK = 0.0; //left error now
+float eLeftK_1 = 0.0; //left error 4 ms ago
+float ILeftK = 0.0; //left integral now
+float ILeftK_1 = 0.0; //left integral 4 ms ago
+float eRightK = 0.0; //same 4 things for these 4
+float eRightK_1 = 0.0;
+float IRightK = 0.0;
+float IRightK_1 = 0.0;
+
+//Ex 5 turn variables
+float turn = 0.0;
+float KPturn = 3.0;
+float eTurn = 0.0;
+
+//Ex 6 variables
+float printPY3 = 0;
+float printPY4 = 0;
+float printPY5 = 0;
+float printPY6 = 0;
+float printPY7 = 0;
+float printPY8 = 0;
+float x = 0;
+float y = 0;
+float bearing = 0;
+extern uint16_t NewPYData;
+extern float fromPYvalues[PYNUM_TOFROM_FLOATS];
+extern PYSendFloats_t DataToPython;
+extern char PYsenddata[PYNUM_TOFROM_FLOATS*4+2];
+extern uint16_t newLinuxCommands;
+extern float LinuxCommands[CMDNUM_FROM_FLOATS];
+
 
 // LLA + SK: our function predefinitions
 __interrupt void ADCA_ISR (void);
@@ -499,12 +540,12 @@ void main(void)
 			//serial_printf(&SerialA,"Num Timer2:%ld Num SerialRX: %ld\r\n",numTimer2calls,numRXA);
 			//serial_printf(&SerialA,"a:%.3f,%.3f,%.3f  g:%.3f,%.3f,%.3f\r\n",accelx,accely,accelz,gyrox,gyroy,gyroz);
 			//serial_printf(&SerialA,"D1 %ld D2 %ld",dis_1,dis_3);
-            serial_printf(&SerialA,"St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3); // LLA + SK: Ex 1) CAN sensor status, 0 = good
-			serial_printf(&SerialA,"JoyX %.2f JoyY %.2f\r\n",yk0,yk1); // LLA + SK: Ex 1) filtered joystick (V)
+            //serial_printf(&SerialA,"St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3); // LLA + SK: Ex 1) CAN sensor status, 0 = good
+			//serial_printf(&SerialA,"JoyX %.2f JoyY %.2f\r\n",yk0,yk1); // LLA + SK: Ex 1) filtered joystick (V)
 
             //serial_printf(&SerialA,"LW Rad %.2f RW Rad %.2f\r\n",LeftWheel,RightWheel); // LLA + SK: Ex 2) one wheel turn should read 2pi
-            serial_printf(&SerialA,"LW Dist %.2f RW Dist %.2f\r\n",LW_dist,RW_dist); // LLA + SK: Ex 2) wheel distance (m)
-            serial_printf(&SerialA,"uL %.2f uR %.2f vL %.2f vR %.2f\r\n",uLeft, uRight, VLeftK, VRightK); // LLA + SK: Ex 3) motor command and speed (m/s)
+            //serial_printf(&SerialA,"LW Dist %.2f RW Dist %.2f\r\n",LW_dist,RW_dist); // LLA + SK: Ex 2) wheel distance (m)
+            serial_printf(&SerialA,"vRef %.2f uL %.2f uR %.2f vL %.2f vR %.2f\r\n",Vref, uLeft, uRight, VLeftK, VRightK); // LLA + SK: Ex 3) motor command and speed (m/s)
 
             UARTPrint = 0;
         }
@@ -534,6 +575,25 @@ __interrupt void SWI_isr(void) {
     VLeftK = (PosLeft_K - PosLeft_K_1)/0.004;
     VRightK = (PosRight_K - PosRight_K_1)/0.004;
 
+
+    //Ex 5) turn thingy
+    eTurn = turn + (VLeftK - VRightK);
+
+    //Ex 4) PI Control Left wheel
+    //eLeftK = Vref - VLeftK;
+    eLeftK = Vref - VLeftK - KPturn*eTurn; //left Ex 5 turn error 
+    ILeftK = ILeftK_1 + 0.004*(eLeftK+eLeftK_1)/2;
+    uLeft = Kp*eLeftK + Ki*ILeftK;
+    //Ex 4) PI Control Right Wheel
+    //eRightK = Vref - VRightK;
+    eRightK = Vref - VRightK + KPturn*eTurn; //right Ex 5 turn error 
+    IRightK = IRightK_1 + 0.004*(eRightK+eRightK_1)/2;
+    uRight = Kp*eRightK + Ki*IRightK;
+
+    //Ex 4 anti windup thingy
+    if (uLeft > 10 || uLeft < -10) ILeftK = ILeftK_1*0.95;  
+    if (uRight > 10 || uRight < -10) IRightK = IRightK_1*0.95;
+
     // LLA + SK: Ex 3) send the motor commands
     setEPWM2A(uRight);
     setEPWM2B(uLeft);
@@ -542,10 +602,49 @@ __interrupt void SWI_isr(void) {
     PosLeft_K_1 = PosLeft_K;
     PosRight_K_1 = PosRight_K;
 
-
+    //Ex 4) save previous values
+    eLeftK_1 = eLeftK;
+    eRightK_1 = eRightK;
+    ILeftK_1 = ILeftK;
+    IRightK_1 = IRightK;
+    
+    if (NewPYData == 1) {
+        NewPYData = 0;
+        Vref = fromPYvalues[0];
+        turn = fromPYvalues[1];
+        printPY3 = fromPYvalues[2];
+        printPY4 = fromPYvalues[3];
+        printPY5 = fromPYvalues[4];
+        printPY6 = fromPYvalues[5];
+        printPY7 = fromPYvalues[6];
+        printPY8 = fromPYvalues[7];
+    }
+    if((numSWIcalls%13) == 0) { // 4*13 = 52ms
+        DataToPython.floatData[0] = x;
+        DataToPython.floatData[1] = y;
+        DataToPython.floatData[2] = bearing;
+        DataToPython.floatData[3] = 2.0*((float)numTimer0calls)*.001; // Next 5 are up to you.
+        DataToPython.floatData[4] = 3.0*((float)numTimer0calls)*.001; // Here I am just sending
+        DataToPython.floatData[5] = (float)numTimer0calls; // something to check
+        DataToPython.floatData[6] = (float)numTimer0calls*4.0;
+        DataToPython.floatData[7] = (float)numTimer0calls*5.0;
+        PYsenddata[0] = '*'; // header for PYdata
+        PYsenddata[1] = '$';
+        for (int i=0;i<PYNUM_TOFROM_FLOATS*4;i++) {
+            if (i%2==0) {
+                PYsenddata[i+2] = DataToPython.rawData[i/2] & 0xFF;
+            } else {
+                PYsenddata[i+2] = (DataToPython.rawData[i/2]>>8) & 0xFF;
+            }
+        }
+        Serial_sendSCID(&SerialD, PYsenddata, 4*PYNUM_TOFROM_FLOATS + 2);
+    }
     numSWIcalls++;
 
     DINT;
+
+
+    
 
 }
 
