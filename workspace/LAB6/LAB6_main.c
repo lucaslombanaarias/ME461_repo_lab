@@ -146,7 +146,7 @@ float PosRight_K_1 = 0;
 float VRightK = 0;
 
 //EX 4) PI Speed Control Variables
-float Vref = 0.5;  //target speed
+float Vref = 0.25;  //target speed
 float Kp = 3.0; 
 float Ki = 5.0;
 float eLeftK = 0.0; //left error now
@@ -180,6 +180,35 @@ extern char PYsenddata[PYNUM_TOFROM_FLOATS*4+2];
 extern uint16_t newLinuxCommands;
 extern float LinuxCommands[CMDNUM_FROM_FLOATS];
 
+//LLA+SK Ex 7 variables
+float Wr = 0.173;
+float Rwh = 0.0593;
+float LeftWheel_1 = 0.0;
+float RightWheel_1 = 0.0;
+float omegaR = 0.0;
+float omegaL = 0.0;
+float omegaAvg = 0.0;
+float xdot = 0.0;
+float ydot = 0.0;
+float xdot_1 = 0.0;
+float ydot_1 = 0.0;
+
+//Ex 8 variables
+float KPright = 0.001;
+float KPfront = 0.0002;
+float ref_right = 200.0;
+float ref_front = 1400.0;
+float threshold1 = 300.0;
+float threshold2 = 700.0;
+
+int16_t measure_status_1 = 0.0;
+int16_t measure_status_3 = 0.0;
+float distright = 0.0;
+float distfront = 0.0;
+float dis_1;
+float dis_3;
+
+int16_t right_wall_follow = 0;
 
 // LLA + SK: our function predefinitions
 __interrupt void ADCA_ISR (void);
@@ -188,6 +217,12 @@ float readEncLeft(void);
 float readEncRight(void);
 void setEPWM2A(float controleffort);
 void setEPWM2B(float controleffort);
+
+
+
+
+
+
 
 void main(void)
 {
@@ -607,7 +642,8 @@ __interrupt void SWI_isr(void) {
     eRightK_1 = eRightK;
     ILeftK_1 = ILeftK;
     IRightK_1 = IRightK;
-    
+
+    //EX 6) stuff
     if (NewPYData == 1) {
         NewPYData = 0;
         Vref = fromPYvalues[0];
@@ -637,8 +673,49 @@ __interrupt void SWI_isr(void) {
                 PYsenddata[i+2] = (DataToPython.rawData[i/2]>>8) & 0xFF;
             }
         }
-        Serial_sendSCID(&SerialD, PYsenddata, 4*PYNUM_TOFROM_FLOATS + 2);
+        serial_sendSCID(&SerialD, PYsenddata, 4*PYNUM_TOFROM_FLOATS + 2);
     }
+    
+    //Ex7) Calculating pose
+    omegaL = (LeftWheel-LeftWheel_1)/0.004
+    omegaR = (RightWheel-RightWheel_1)/0.004
+    omegaAvg = 0.5(omegaR + omegaL);
+
+    bearing = (Rwh/Wr)*(RightWheel-LeftWheel);
+    thetaAvg = 0.5*(RightWheel+LeftWheel);
+    xdot = Rwh*omegaAvg*cos(phiR);
+    ydot = Rwh*omegaAvg*sin(phiR);
+    x = x + 0.5*(xdot+xdot_1)/0.004
+    y = y + 0.5*(ydot+ydot_1)/0.004
+
+    LeftWheel_1 = LeftWheel;
+    RightWheel_1 = RightWheel;
+
+    //Ex 8 Wall following code
+    if (measure_status_1 == 0) {
+        distright = dis_1;
+    } else {
+        distright = 1400; // set to max reading if error
+    }
+    if (measure_status_3 == 0) {
+        distfront = dis_3;
+    } else {
+        distfront = 1400; // set to max reading if error
+    }
+
+    if (right_wall_follow == 1){
+        turn = KPright*(ref_right-distright);
+        vref = vel_right;
+        if(distfront < threshold1) right_wall_follow = 0;
+    } else {
+        turn = KPfront * (ref_front - distfront);
+        vref = vfrontl;
+        if (distfront > threshold2) right_wall_follow = 1;
+    }
+    if (turn > turn_saturation) turn = turn_saturation;
+    if (turn < -turn_saturation) turn = -turn_saturation;
+
+
     numSWIcalls++;
 
     DINT;
