@@ -145,7 +145,7 @@ float PosRight_K = 0;
 float PosRight_K_1 = 0;
 float VRightK = 0;
 
-//EX 4) PI Speed Control Variables
+// LLA + SK: Ex 4) PI speed control
 float Vref = 0.25;  //target speed
 float Kp = 3.0; 
 float Ki = 5.0;
@@ -158,12 +158,12 @@ float eRightK_1 = 0.0;
 float IRightK = 0.0;
 float IRightK_1 = 0.0;
 
-//Ex 5 turn variables
+// LLA + SK: Ex 5) steering
 float turn = 0.0;
 float KPturn = 3.0;
 float eTurn = 0.0;
 
-//Ex 6 variables
+// LLA + SK: Ex 6) Python data
 float printPY3 = 0;
 float printPY4 = 0;
 float printPY5 = 0;
@@ -180,7 +180,7 @@ extern char PYsenddata[PYNUM_TOFROM_FLOATS*4+2];
 extern uint16_t newLinuxCommands;
 extern float LinuxCommands[CMDNUM_FROM_FLOATS];
 
-//LLA+SK Ex 7 variables
+// LLA + SK: Ex 7) pose
 float Wr = 0.173;
 float Rwh = 0.0593;
 float LeftWheel_1 = 0.0;
@@ -193,7 +193,7 @@ float ydot = 0.0;
 float xdot_1 = 0.0;
 float ydot_1 = 0.0;
 
-//Ex 8 variables
+// LLA + SK: Ex 8) wall following
 float KPright = 0.001;
 float KPfront = 0.0002;
 float ref_right = 200.0;
@@ -201,12 +201,10 @@ float ref_front = 1400.0;
 float threshold1 = 300.0;
 float threshold2 = 700.0;
 
-int16_t measure_status_1 = 0.0;
-int16_t measure_status_3 = 0.0;
+float vel_right = 0.25;
+float vfront = 0.25;
 float distright = 0.0;
 float distfront = 0.0;
-float dis_1;
-float dis_3;
 
 int16_t right_wall_follow = 0;
 
@@ -611,21 +609,44 @@ __interrupt void SWI_isr(void) {
     VRightK = (PosRight_K - PosRight_K_1)/0.004;
 
 
-    //Ex 5) turn thingy
+    // LLA + SK: Ex 8) bad sensor reading = max distance
+    if (measure_status_1 == 0) {
+        distright = dis_1;
+    } else {
+        distright = 1400; // set to max reading if error
+    }
+    if (measure_status_3 == 0) {
+        distfront = dis_3;
+    } else {
+        distfront = 1400; // set to max reading if error
+    }
+
+    // LLA + SK: Ex 8) wall following, sets turn and Vref
+    if (right_wall_follow == 1) {
+        turn = KPright*(ref_right - distright);
+        Vref = vel_right;
+        if (distfront < threshold1) right_wall_follow = 0;
+    } else {
+        turn = KPfront*(ref_front - distfront);
+        Vref = vfront;
+        if (distfront > threshold2) right_wall_follow = 1;
+    }
+
+    // LLA + SK: Ex 5) turn error
     eTurn = turn + (VLeftK - VRightK);
 
-    //Ex 4) PI Control Left wheel
+    // LLA + SK: Ex 4) PI left wheel
     //eLeftK = Vref - VLeftK;
     eLeftK = Vref - VLeftK - KPturn*eTurn; //left Ex 5 turn error 
     ILeftK = ILeftK_1 + 0.004*(eLeftK+eLeftK_1)/2;
     uLeft = Kp*eLeftK + Ki*ILeftK;
-    //Ex 4) PI Control Right Wheel
+    // LLA + SK: Ex 4) PI right wheel
     //eRightK = Vref - VRightK;
     eRightK = Vref - VRightK + KPturn*eTurn; //right Ex 5 turn error 
     IRightK = IRightK_1 + 0.004*(eRightK+eRightK_1)/2;
     uRight = Kp*eRightK + Ki*IRightK;
 
-    //Ex 4 anti windup thingy
+    // LLA + SK: Ex 4) anti-windup
     if (uLeft > 10 || uLeft < -10) ILeftK = ILeftK_1*0.95;  
     if (uRight > 10 || uRight < -10) IRightK = IRightK_1*0.95;
 
@@ -637,13 +658,13 @@ __interrupt void SWI_isr(void) {
     PosLeft_K_1 = PosLeft_K;
     PosRight_K_1 = PosRight_K;
 
-    //Ex 4) save previous values
+    // LLA + SK: Ex 4) save previous values
     eLeftK_1 = eLeftK;
     eRightK_1 = eRightK;
     ILeftK_1 = ILeftK;
     IRightK_1 = IRightK;
 
-    //EX 6) stuff
+    // LLA + SK: Ex 6) receive from and send to Python
     if (NewPYData == 1) {
         NewPYData = 0;
         Vref = fromPYvalues[0];
@@ -676,45 +697,21 @@ __interrupt void SWI_isr(void) {
         serial_sendSCID(&SerialD, PYsenddata, 4*PYNUM_TOFROM_FLOATS + 2);
     }
     
-    //Ex7) Calculating pose
-    omegaL = (LeftWheel-LeftWheel_1)/0.004
-    omegaR = (RightWheel-RightWheel_1)/0.004
-    omegaAvg = 0.5(omegaR + omegaL);
+    // LLA + SK: Ex 7) pose (x, y, bearing)
+    omegaL = (LeftWheel - LeftWheel_1)/0.004;
+    omegaR = (RightWheel - RightWheel_1)/0.004;
+    omegaAvg = 0.5*(omegaR + omegaL);
 
-    bearing = (Rwh/Wr)*(RightWheel-LeftWheel);
-    thetaAvg = 0.5*(RightWheel+LeftWheel);
-    xdot = Rwh*omegaAvg*cos(phiR);
-    ydot = Rwh*omegaAvg*sin(phiR);
-    x = x + 0.5*(xdot+xdot_1)/0.004
-    y = y + 0.5*(ydot+ydot_1)/0.004
+    bearing = (Rwh/Wr)*(RightWheel - LeftWheel);
+    xdot = Rwh*omegaAvg*cos(bearing);
+    ydot = Rwh*omegaAvg*sin(bearing);
+    x = x + 0.004*(xdot + xdot_1)/2.0;
+    y = y + 0.004*(ydot + ydot_1)/2.0;
 
     LeftWheel_1 = LeftWheel;
     RightWheel_1 = RightWheel;
-
-    //Ex 8 Wall following code
-    if (measure_status_1 == 0) {
-        distright = dis_1;
-    } else {
-        distright = 1400; // set to max reading if error
-    }
-    if (measure_status_3 == 0) {
-        distfront = dis_3;
-    } else {
-        distfront = 1400; // set to max reading if error
-    }
-
-    if (right_wall_follow == 1){
-        turn = KPright*(ref_right-distright);
-        vref = vel_right;
-        if(distfront < threshold1) right_wall_follow = 0;
-    } else {
-        turn = KPfront * (ref_front - distfront);
-        vref = vfrontl;
-        if (distfront > threshold2) right_wall_follow = 1;
-    }
-    if (turn > turn_saturation) turn = turn_saturation;
-    if (turn < -turn_saturation) turn = -turn_saturation;
-
+    xdot_1 = xdot;
+    ydot_1 = ydot;
 
     numSWIcalls++;
 
