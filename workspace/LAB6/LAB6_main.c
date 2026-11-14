@@ -1,13 +1,19 @@
 //#############################################################################
 // FILE:   LAB6_main.c
 //
-// TITLE:  ME 461 Lab 6, DC Motor Speed Control
+// TITLE:  ME 461 Lab 6, DC Motor Speed Control and Steering a Robot Car
 //
 // LLA + SK: Which code goes with which exercise
 //   Ex 1) EPWM5 triggers ADCA every 1 ms. ADCA_ISR filters the joystick and starts
 //         the IMU read. SPIB_isr posts SWI_isr every 4 ms.
 //   Ex 2) init_eQEPs(), readEncLeft(), readEncRight(). Wheel angle (rad) and distance (m).
 //   Ex 3) setEPWM2A/B drive the motors. SWI_isr finds each wheel's speed (m/s).
+//   Ex 4) PI speed control for each wheel in SWI_isr, with anti-windup.
+//   Ex 5) Steering: turn error couples the two wheels. Keys a/s/d/f/w/x in F28379dSerial.c.
+//   Ex 6) SWI_isr gets Vref and turn from Python and sends the pose back every 52 ms.
+//   Ex 7) SWI_isr finds the pose (x, y, bearing) from the wheel angles.
+//   Ex 8) Right wall following with the CAN distance sensors. It sets Vref and turn
+//         every 4 ms, so the keys and Python can't steer while it runs.
 //
 // LLA + SK: What we learned
 //   - Chaining interrupts (EPWM5 -> ADCA -> SPIB -> SWI) means sensors are fresh before control runs.
@@ -15,6 +21,12 @@
 //   - Encoder: 100 slits x 4 (quadrature) x 30 (gears) = 12000 counts per wheel turn.
 //   - Speed = (position now - position 4 ms ago) / 0.004.
 //   - Check motor and encoder signs before building a controller.
+//   - A bigger Ki gets to Vref faster but overshoots more.
+//   - The integral keeps growing when the motor can't move (windup). Shrinking it while
+//     the command is saturated fixes the overspeed after.
+//   - The turn error sets how much faster one wheel goes than the other. The average speed stays at Vref.
+//   - Dead reckoning assumes no wheel slip, so the pose error grows the longer we drive.
+//   - Wall following is just two P controllers. A front wall switches to the left turn one.
 //#############################################################################
 
 // Included Files
@@ -128,11 +140,7 @@ float RW_RadperMeter = 5.70*2;
 float LW_dist = 0;
 float RW_dist = 0;
 
-// // LLA + SK: Ex 3) motor commands, -10 to 10
-// float uLeft = 5.0;
-// float uRight = 5.0;
-
-// LLA + SK: Ex 4) controller sets speeds now
+// LLA + SK: motor commands, -10 to 10. Ex 3 set these to 5, Ex 4 PI sets them now
 float uLeft = 0.0;
 float uRight = 0.0;
 
@@ -146,24 +154,24 @@ float PosRight_K_1 = 0;
 float VRightK = 0;
 
 // LLA + SK: Ex 4) PI speed control
-float Vref = 0.25;  //target speed
-float Kp = 3.0; 
-float Ki = 5.0;
+float Vref = 0.25;  //target speed (m/s)
+float Kp = 3.0;
+float Ki = 5.0; //also tried 15 and 25
 float eLeftK = 0.0; //left error now
 float eLeftK_1 = 0.0; //left error 4 ms ago
 float ILeftK = 0.0; //left integral now
 float ILeftK_1 = 0.0; //left integral 4 ms ago
-float eRightK = 0.0; //same 4 things for these 4
+float eRightK = 0.0; //same for the right wheel
 float eRightK_1 = 0.0;
 float IRightK = 0.0;
 float IRightK_1 = 0.0;
 
 // LLA + SK: Ex 5) steering
-float turn = 0.0;
-float KPturn = 3.0;
-float eTurn = 0.0;
+float turn = 0.0; //turn setpoint, + turns left
+float KPturn = 3.0; //turn gain
+float eTurn = 0.0; //turn error
 
-// LLA + SK: Ex 6) Python data
+// LLA + SK: Ex 6) values from Python (3 to 8 not used) and the pose sent back
 float printPY3 = 0;
 float printPY4 = 0;
 float printPY5 = 0;
@@ -180,33 +188,33 @@ extern char PYsenddata[PYNUM_TOFROM_FLOATS*4+2];
 extern uint16_t newLinuxCommands;
 extern float LinuxCommands[CMDNUM_FROM_FLOATS];
 
-// LLA + SK: Ex 7) pose
-float Wr = 0.173;
-float Rwh = 0.0593;
-float LeftWheel_1 = 0.0;
+// LLA + SK: Ex 7) pose. Wr and Rwh are the starting values from the manual
+float Wr = 0.173; //robot width (m)
+float Rwh = 0.0593; //wheel radius (m)
+float LeftWheel_1 = 0.0; //wheel angles 4 ms ago (rad)
 float RightWheel_1 = 0.0;
-float omegaR = 0.0;
+float omegaR = 0.0; //wheel speeds (rad/s)
 float omegaL = 0.0;
 float omegaAvg = 0.0;
-float xdot = 0.0;
+float xdot = 0.0; //robot speed in x and y (m/s)
 float ydot = 0.0;
-float xdot_1 = 0.0;
+float xdot_1 = 0.0; //same, 4 ms ago
 float ydot_1 = 0.0;
 
-// LLA + SK: Ex 8) wall following
-float KPright = 0.001;
-float KPfront = 0.0002;
-float ref_right = 200.0;
-float ref_front = 1400.0;
-float threshold1 = 300.0;
-float threshold2 = 700.0;
+// LLA + SK: Ex 8) wall following. Distances are in mm
+float KPright = 0.001; //right wall gain
+float KPfront = 0.0002; //front wall (left turn) gain
+float ref_right = 200.0; //distance to keep from the right wall
+float ref_front = 1400.0; //front distance the left turn aims for
+float threshold1 = 300.0; //front wall closer than this, start turning left
+float threshold2 = 700.0; //front wall farther than this, go back to right wall following
 
-float vel_right = 0.25;
-float vfront = 0.25;
-float distright = 0.0;
-float distfront = 0.0;
+float vel_right = 0.25; //speed while right wall following (m/s)
+float vfront = 0.25; //speed while turning left (m/s)
+float distright = 0.0; //right sensor reading
+float distfront = 0.0; //front sensor reading
 
-int16_t right_wall_follow = 0;
+int16_t right_wall_follow = 0; //1 = follow right wall, 0 = turn left
 
 // LLA + SK: our function predefinitions
 __interrupt void ADCA_ISR (void);
@@ -215,12 +223,6 @@ float readEncLeft(void);
 float readEncRight(void);
 void setEPWM2A(float controleffort);
 void setEPWM2B(float controleffort);
-
-
-
-
-
-
 
 void main(void)
 {
@@ -578,7 +580,7 @@ void main(void)
 
             //serial_printf(&SerialA,"LW Rad %.2f RW Rad %.2f\r\n",LeftWheel,RightWheel); // LLA + SK: Ex 2) one wheel turn should read 2pi
             //serial_printf(&SerialA,"LW Dist %.2f RW Dist %.2f\r\n",LW_dist,RW_dist); // LLA + SK: Ex 2) wheel distance (m)
-            serial_printf(&SerialA,"vRef %.2f uL %.2f uR %.2f vL %.2f vR %.2f\r\n",Vref, uLeft, uRight, VLeftK, VRightK); // LLA + SK: Ex 3) motor command and speed (m/s)
+            serial_printf(&SerialA,"vRef %.2f uL %.2f uR %.2f vL %.2f vR %.2f\r\n",Vref, uLeft, uRight, VLeftK, VRightK); // LLA + SK: Ex 4) target speed, motor commands and wheel speeds (m/s)
 
             UARTPrint = 0;
         }
@@ -621,33 +623,33 @@ __interrupt void SWI_isr(void) {
         distfront = 1400; // set to max reading if error
     }
 
-    // LLA + SK: Ex 8) wall following, sets turn and Vref
+    // LLA + SK: Ex 8) wall following, sets turn and Vref before the PI runs
     if (right_wall_follow == 1) {
-        turn = KPright*(ref_right - distright);
+        turn = KPright*(ref_right - distright); //P control on the right wall distance
         Vref = vel_right;
-        if (distfront < threshold1) right_wall_follow = 0;
+        if (distfront < threshold1) right_wall_follow = 0; //front wall near, turn left
     } else {
-        turn = KPfront*(ref_front - distfront);
+        turn = KPfront*(ref_front - distfront); //P control on the front distance, turns left
         Vref = vfront;
-        if (distfront > threshold2) right_wall_follow = 1;
+        if (distfront > threshold2) right_wall_follow = 1; //front clear, back to right wall
     }
 
     // LLA + SK: Ex 5) turn error
     eTurn = turn + (VLeftK - VRightK);
 
-    // LLA + SK: Ex 4) PI left wheel
-    //eLeftK = Vref - VLeftK;
-    eLeftK = Vref - VLeftK - KPturn*eTurn; //left Ex 5 turn error 
+    // LLA + SK: Ex 4) PI left wheel. Integral uses the trapezoid rule
+    //eLeftK = Vref - VLeftK; //Ex 4 only, before steering
+    eLeftK = Vref - VLeftK - KPturn*eTurn; //Ex 5) add steering
     ILeftK = ILeftK_1 + 0.004*(eLeftK+eLeftK_1)/2;
     uLeft = Kp*eLeftK + Ki*ILeftK;
     // LLA + SK: Ex 4) PI right wheel
-    //eRightK = Vref - VRightK;
-    eRightK = Vref - VRightK + KPturn*eTurn; //right Ex 5 turn error 
+    //eRightK = Vref - VRightK; //Ex 4 only, before steering
+    eRightK = Vref - VRightK + KPturn*eTurn; //Ex 5) add steering
     IRightK = IRightK_1 + 0.004*(eRightK+eRightK_1)/2;
     uRight = Kp*eRightK + Ki*IRightK;
 
-    // LLA + SK: Ex 4) anti-windup
-    if (uLeft > 10 || uLeft < -10) ILeftK = ILeftK_1*0.95;  
+    // LLA + SK: Ex 4) anti-windup. If saturated, shrink the integral instead of growing it
+    if (uLeft > 10 || uLeft < -10) ILeftK = ILeftK_1*0.95;
     if (uRight > 10 || uRight < -10) IRightK = IRightK_1*0.95;
 
     // LLA + SK: Ex 3) send the motor commands
@@ -664,7 +666,7 @@ __interrupt void SWI_isr(void) {
     ILeftK_1 = ILeftK;
     IRightK_1 = IRightK;
 
-    // LLA + SK: Ex 6) receive from and send to Python
+    // LLA + SK: Ex 6) get Vref and turn from Python. Ex 8 overwrites them while it runs
     if (NewPYData == 1) {
         NewPYData = 0;
         Vref = fromPYvalues[0];
@@ -676,6 +678,7 @@ __interrupt void SWI_isr(void) {
         printPY7 = fromPYvalues[6];
         printPY8 = fromPYvalues[7];
     }
+    // LLA + SK: Ex 6) send the pose to Python every 52 ms. Values 3 to 7 are just test numbers
     if((numSWIcalls%13) == 0) { // 4*13 = 52ms
         DataToPython.floatData[0] = x;
         DataToPython.floatData[1] = y;
@@ -698,16 +701,17 @@ __interrupt void SWI_isr(void) {
     }
     
     // LLA + SK: Ex 7) pose (x, y, bearing)
-    omegaL = (LeftWheel - LeftWheel_1)/0.004;
+    omegaL = (LeftWheel - LeftWheel_1)/0.004; //wheel speeds (rad/s)
     omegaR = (RightWheel - RightWheel_1)/0.004;
     omegaAvg = 0.5*(omegaR + omegaL);
 
-    bearing = (Rwh/Wr)*(RightWheel - LeftWheel);
-    xdot = Rwh*omegaAvg*cos(bearing);
+    bearing = (Rwh/Wr)*(RightWheel - LeftWheel); //rad
+    xdot = Rwh*omegaAvg*cos(bearing); //m/s
     ydot = Rwh*omegaAvg*sin(bearing);
-    x = x + 0.004*(xdot + xdot_1)/2.0;
+    x = x + 0.004*(xdot + xdot_1)/2.0; //trapezoid rule, m
     y = y + 0.004*(ydot + ydot_1)/2.0;
 
+    // LLA + SK: Ex 7) save values for next time
     LeftWheel_1 = LeftWheel;
     RightWheel_1 = RightWheel;
     xdot_1 = xdot;
@@ -716,9 +720,6 @@ __interrupt void SWI_isr(void) {
     numSWIcalls++;
 
     DINT;
-
-
-    
 
 }
 

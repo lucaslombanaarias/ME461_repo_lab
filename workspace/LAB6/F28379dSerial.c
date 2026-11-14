@@ -635,13 +635,9 @@ __interrupt void TXDINT_data_sent(void)
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP8;
 }
 
-//for SerialA
-#ifdef _FLASH
-#pragma CODE_SECTION(RXAINT_recv_ready, ".TI.ramfunc");
-#endif
-extern float turn;
+extern float turn; // LLA + SK: Ex 5) set by the keys below, from LAB6_main.c
 extern float Vref;
-//This function is called each time a char is recieved over UARTA.
+//This function is called each time a char is received over UARTA.
 //for SerialA
 #ifdef _FLASH
 #pragma CODE_SECTION(RXAINT_recv_ready, ".TI.ramfunc");
@@ -658,6 +654,7 @@ __interrupt void RXAINT_recv_ready(void)
     } else {
         RXAdata = RXAdata & 0x00FF;
         numRXA ++;
+        // LLA + SK: Ex 5) steer from Tera Term with the a/f/s/d/w/x keys
         if (RXAdata == 'a') { // Left
             turn = turn + 0.05;
         } else if (RXAdata == 'f') { // Right
