@@ -637,6 +637,7 @@ __interrupt void TXDINT_data_sent(void)
 
 extern float turn; // LLA + SK: Ex 5) set by the keys below, from LAB6_main.c
 extern float Vref;
+extern int16_t wallFollowOn; // LLA + SK: Ex 8) 'r' turns wall following on, 'x' turns it off
 //This function is called each time a char is received over UARTA.
 //for SerialA
 #ifdef _FLASH
@@ -666,7 +667,10 @@ __interrupt void RXAINT_recv_ready(void)
         } else if (RXAdata == 'w') { //forward
             Vref = 0.2;
             turn = 0.0;
-        } else if (RXAdata == 'x') { // stop
+        } else if (RXAdata == 'r') { // LLA + SK: Ex 8) start wall following
+            wallFollowOn = 1;
+        } else if (RXAdata == 'x') { // stop, also stops wall following
+            wallFollowOn = 0;
             Vref = 0.0;
             turn = 0.0;
         }

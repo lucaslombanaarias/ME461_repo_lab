@@ -12,8 +12,9 @@
 //   Ex 5) Steering: turn error couples the two wheels. Keys a/s/d/f/w/x in F28379dSerial.c.
 //   Ex 6) SWI_isr gets Vref and turn from Python and sends the pose back every 52 ms.
 //   Ex 7) SWI_isr finds the pose (x, y, bearing) from the wheel angles.
-//   Ex 8) Right wall following with the CAN distance sensors. It sets Vref and turn
-//         every 4 ms, so the keys and Python can't steer while it runs.
+//   Ex 8) Right wall following with the CAN distance sensors. Turn it on with the 'r' key
+//         or SendValue3 = 1 in Python, off with 'x' or SendValue3 = 0. While it runs it
+//         sets Vref and turn every 4 ms, so the keys and Python can't steer.
 //
 // LLA + SK: What we learned
 //   - Chaining interrupts (EPWM5 -> ADCA -> SPIB -> SWI) means sensors are fresh before control runs.
@@ -215,6 +216,7 @@ float distright = 0.0; //right sensor reading
 float distfront = 0.0; //front sensor reading
 
 int16_t right_wall_follow = 0; //1 = follow right wall, 0 = turn left
+int16_t wallFollowOn = 0; //1 = wall following steers, 0 = keys/Python steer. 'r' or SendValue3 = 1 turns it on
 
 // LLA + SK: our function predefinitions
 __interrupt void ADCA_ISR (void);
@@ -623,15 +625,18 @@ __interrupt void SWI_isr(void) {
         distfront = 1400; // set to max reading if error
     }
 
-    // LLA + SK: Ex 8) wall following, sets turn and Vref before the PI runs
-    if (right_wall_follow == 1) {
-        turn = KPright*(ref_right - distright); //P control on the right wall distance
-        Vref = vel_right;
-        if (distfront < threshold1) right_wall_follow = 0; //front wall near, turn left
-    } else {
-        turn = KPfront*(ref_front - distfront); //P control on the front distance, turns left
-        Vref = vfront;
-        if (distfront > threshold2) right_wall_follow = 1; //front clear, back to right wall
+    // LLA + SK: Ex 8) wall following, sets turn and Vref before the PI runs.
+    // Only runs when wallFollowOn = 1, so the keys and Python can steer otherwise
+    if (wallFollowOn == 1) {
+        if (right_wall_follow == 1) {
+            turn = KPright*(ref_right - distright); //P control on the right wall distance
+            Vref = vel_right;
+            if (distfront < threshold1) right_wall_follow = 0; //front wall near, turn left
+        } else {
+            turn = KPfront*(ref_front - distfront); //P control on the front distance, turns left
+            Vref = vfront;
+            if (distfront > threshold2) right_wall_follow = 1; //front clear, back to right wall
+        }
     }
 
     // LLA + SK: Ex 5) turn error
@@ -666,12 +671,18 @@ __interrupt void SWI_isr(void) {
     ILeftK_1 = ILeftK;
     IRightK_1 = IRightK;
 
-    // LLA + SK: Ex 6) get Vref and turn from Python. Ex 8 overwrites them while it runs
+    // LLA + SK: Ex 6) get Vref and turn from Python. Ex 8 overwrites them while wall following is on
     if (NewPYData == 1) {
         NewPYData = 0;
         Vref = fromPYvalues[0];
         turn = fromPYvalues[1];
         printPY3 = fromPYvalues[2];
+        // LLA + SK: Ex 8) SendValue3 = 1 turns wall following on, 0 turns it off
+        if (printPY3 > 0.5) {
+            wallFollowOn = 1;
+        } else {
+            wallFollowOn = 0;
+        }
         printPY4 = fromPYvalues[3];
         printPY5 = fromPYvalues[4];
         printPY6 = fromPYvalues[5];
