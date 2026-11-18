@@ -34,11 +34,8 @@ class FloatClientApp:
 
         # Input Fields
         self.send_entries = []
-        # Ex 8: names for each SendValue. 4-8 are wall following gains, 0 keeps the code's value
-        send_names = ["1 Vref (m/s)", "2 turn", "3 wall follow 1/0", "4 KPright",
-                      "5 KPfront", "6 threshold1", "7 threshold2", "8 turn_sat"]
         for i in range(8):
-            label = ttk.Label(master, text=send_names[i])
+            label = ttk.Label(master, text=f"SendValue{i+1}")
             label.grid(row=i, column=0)
             entry = ttk.Entry(master, width=10)
             entry.insert(0, "0")
@@ -54,11 +51,8 @@ class FloatClientApp:
 
         # Received Values
         self.recv_vars = []
-        # Ex 8: names for each RecvValue sent by the robot
-        recv_names = ["1 x (m)", "2 y (m)", "3 bearing (rad)", "4 right dist (mm)",
-                      "5 front dist (mm)", "6 mode 1=wall 0=turn", "7 turn", "8 Vref (m/s)"]
         for i in range(8):
-            label = ttk.Label(master, text=recv_names[i])
+            label = ttk.Label(master, text=f"RecvValue{i+1}")
             label.grid(row=i, column=3)
             var = tk.StringVar(value="0")
             entry = ttk.Entry(master, textvariable=var, width=10, state='readonly')
