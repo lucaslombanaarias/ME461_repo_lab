@@ -134,7 +134,8 @@ float b[22] = {-4.3821884069440866e-04,
 float LeftWheel = 0;
 float RightWheel = 0;
 
-// LLA + SK: Ex 2) rad per meter. Pushed the robot 0.5 m and read 5.70 rad
+// LLA + SK: Ex 2) rad per meter. Pushed the robot 0.5 m and read 8.43 rad, so 8.43*2 = 16.86.
+// This matches the wheel radius: 1/16.86 = 0.0593 m = Rwh
 float LW_RadperMeter = 16.86;
 float RW_RadperMeter = 16.86;
 // LLA + SK: Ex 2) wheel distance (m)
@@ -157,7 +158,7 @@ float VRightK = 0;
 // LLA + SK: Ex 4) PI speed control
 float Vref = 0.25;  //target speed (m/s)
 float Kp = 3.0;
-float Ki = 25.0; //also tried 15 and 25
+float Ki = 25.0; //also tried 5 and 15. 25 reaches Vref fastest
 float eLeftK = 0.0; //left error now
 float eLeftK_1 = 0.0; //left error 4 ms ago
 float ILeftK = 0.0; //left integral now
@@ -209,13 +210,14 @@ float ref_right = 200.0; //distance to keep from the right wall
 float ref_front = 1400.0; //front distance the left turn aims for
 float threshold1 = 300.0; //front wall closer than this, start turning left
 float threshold2 = 700.0; //front wall farther than this, go back to right wall following
+float turn_saturation = 0.5; //largest turn allowed while wall following
 
 float vel_right = 0.25; //speed while right wall following (m/s)
 float vfront = 0.25; //speed while turning left (m/s)
 float distright = 0.0; //right sensor reading
 float distfront = 0.0; //front sensor reading
 
-int16_t right_wall_follow = 1; //1 = follow right wall, 0 = follow left wall
+int16_t right_wall_follow = 1; //1 = follow right wall, 0 = turning left away from a front wall. Starts at 1 so it begins on the right wall
 int16_t wallFollowOn = 0; //1 = wall following steers, 0 = keys/Python steer. 'r' or SendValue3 = 1 turns it on
 
 // LLA + SK: our function predefinitions
@@ -637,6 +639,9 @@ __interrupt void SWI_isr(void) {
             Vref = vfront;
             if (distfront > threshold2) right_wall_follow = 1; //front clear, back to right wall
         }
+        // limit turn so a big distance error can't spin the robot
+        if (turn > turn_saturation) turn = turn_saturation;
+        if (turn < -turn_saturation) turn = -turn_saturation;
     }
 
     // LLA + SK: Ex 5) turn error
