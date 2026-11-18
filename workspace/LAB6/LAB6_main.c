@@ -14,7 +14,8 @@
 //   Ex 7) SWI_isr finds the pose (x, y, bearing) from the wheel angles.
 //   Ex 8) Right wall following with the CAN distance sensors. Turn it on with the 'r' key
 //         or SendValue3 = 1 in Python, off with 'x' or SendValue3 = 0. While it runs it
-//         sets Vref and turn every 4 ms, so the keys and Python can't steer.
+//         sets Vref and turn every 4 ms, so the keys and Python can't steer. turn is
+//         limited to +-turn_saturation. RecvValue4-8 in Python show the sensor distances.
 //
 // LLA + SK: What we learned
 //   - Chaining interrupts (EPWM5 -> ADCA -> SPIB -> SWI) means sensors are fresh before control runs.
@@ -156,7 +157,7 @@ float PosRight_K_1 = 0;
 float VRightK = 0;
 
 // LLA + SK: Ex 4) PI speed control
-float Vref = 0.25;  //target speed (m/s)
+float Vref = 0.0;  //target speed (m/s). Starts at 0 so the robot sits still at power-up. Ex 8 sets its own speed (vel_right, vfront)
 float Kp = 3.0;
 float Ki = 25.0; //also tried 5 and 15. 25 reaches Vref fastest
 float eLeftK = 0.0; //left error now
@@ -190,7 +191,8 @@ extern char PYsenddata[PYNUM_TOFROM_FLOATS*4+2];
 extern uint16_t newLinuxCommands;
 extern float LinuxCommands[CMDNUM_FROM_FLOATS];
 
-// LLA + SK: Ex 7) pose. Wr and Rwh are the starting values from the manual
+// LLA + SK: Ex 7) pose. Started with the manual's values, tested them on the floor and the
+// pose came out accurate, so we kept them. Rwh also matches Ex 2: 1/16.86 = 0.0593 m
 float Wr = 0.173; //robot width (m)
 float Rwh = 0.0593; //wheel radius (m)
 float LeftWheel_1 = 0.0; //wheel angles 4 ms ago (rad)
@@ -694,16 +696,17 @@ __interrupt void SWI_isr(void) {
         printPY7 = fromPYvalues[6];
         printPY8 = fromPYvalues[7];
     }
-    // LLA + SK: Ex 6) send the pose to Python every 52 ms. Values 3 to 7 are just test numbers
+    // LLA + SK: Ex 6) send the pose to Python every 52 ms. Ex 8) RecvValue4-8 show the wall
+    // following values so we can tune it: right distance, front distance (mm), mode, turn, Vref
     if((numSWIcalls%13) == 0) { // 4*13 = 52ms
         DataToPython.floatData[0] = x;
         DataToPython.floatData[1] = y;
         DataToPython.floatData[2] = bearing;
-        DataToPython.floatData[3] = 2.0*((float)numTimer0calls)*.001; // Next 5 are up to you.
-        DataToPython.floatData[4] = 3.0*((float)numTimer0calls)*.001; // Here I am just sending
-        DataToPython.floatData[5] = (float)numTimer0calls; // something to check
-        DataToPython.floatData[6] = (float)numTimer0calls*4.0;
-        DataToPython.floatData[7] = (float)numTimer0calls*5.0;
+        DataToPython.floatData[3] = distright; //mm
+        DataToPython.floatData[4] = distfront; //mm
+        DataToPython.floatData[5] = (float)right_wall_follow; //1 = right wall, 0 = turning left
+        DataToPython.floatData[6] = turn;
+        DataToPython.floatData[7] = Vref;
         PYsenddata[0] = '*'; // header for PYdata
         PYsenddata[1] = '$';
         for (int i=0;i<PYNUM_TOFROM_FLOATS*4;i++) {
