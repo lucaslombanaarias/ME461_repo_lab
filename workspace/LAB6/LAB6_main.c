@@ -191,8 +191,7 @@ extern char PYsenddata[PYNUM_TOFROM_FLOATS*4+2];
 extern uint16_t newLinuxCommands;
 extern float LinuxCommands[CMDNUM_FROM_FLOATS];
 
-// LLA + SK: Ex 7) pose. Started with the manual's values, tested them on the floor and the
-// pose came out accurate, so we kept them. Rwh also matches Ex 2: 1/16.86 = 0.0593 m
+// LLA + SK: Ex 7) pose. Wr and Rwh are the starting values from the manual
 float Wr = 0.173; //robot width (m)
 float Rwh = 0.0593; //wheel radius (m)
 float LeftWheel_1 = 0.0; //wheel angles 4 ms ago (rad)
@@ -584,9 +583,9 @@ void main(void)
             //serial_printf(&SerialA,"St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3); // LLA + SK: Ex 1) CAN sensor status, 0 = good
 			//serial_printf(&SerialA,"JoyX %.2f JoyY %.2f\r\n",yk0,yk1); // LLA + SK: Ex 1) filtered joystick (V)
 
-            serial_printf(&SerialA,"LW Rad %.2f RW Rad %.2f\r\n",LeftWheel,RightWheel); // LLA + SK: Ex 2) one wheel turn should read 2pi
+            //serial_printf(&SerialA,"LW Rad %.2f RW Rad %.2f\r\n",LeftWheel,RightWheel); // LLA + SK: Ex 2) one wheel turn should read 2pi
             //serial_printf(&SerialA,"LW Dist %.2f RW Dist %.2f\r\n",LW_dist,RW_dist); // LLA + SK: Ex 2) wheel distance (m)
-            //serial_printf(&SerialA,"vRef %.2f uL %.2f uR %.2f vL %.2f vR %.2f\r\n",Vref, uLeft, uRight, VLeftK, VRightK); // LLA + SK: Ex 4) target speed, motor commands and wheel speeds (m/s)
+            serial_printf(&SerialA,"vRef %.2f uL %.2f uR %.2f vL %.2f vR %.2f\r\n",Vref, uLeft, uRight, VLeftK, VRightK); // LLA + SK: Ex 4) target speed, motor commands and wheel speeds (m/s)
 
             UARTPrint = 0;
         }
