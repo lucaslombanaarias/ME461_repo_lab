@@ -155,7 +155,7 @@ float PosRight_K_1 = 0;
 float VRightK = 0;
 
 // LLA + SK: Ex 4) PI speed control
-float Vref = 0;  //target speed (m/s)
+float Vref = 0.25;  //target speed (m/s)
 float Kp = 3.0;
 float Ki = 25.0; //also tried 15 and 25
 float eLeftK = 0.0; //left error now
@@ -215,7 +215,7 @@ float vfront = 0.25; //speed while turning left (m/s)
 float distright = 0.0; //right sensor reading
 float distfront = 0.0; //front sensor reading
 
-int16_t right_wall_follow = 0; //1 = follow right wall, 0 = turn left
+int16_t right_wall_follow = 1; //1 = follow right wall, 0 = follow left wall
 int16_t wallFollowOn = 0; //1 = wall following steers, 0 = keys/Python steer. 'r' or SendValue3 = 1 turns it on
 
 // LLA + SK: our function predefinitions
