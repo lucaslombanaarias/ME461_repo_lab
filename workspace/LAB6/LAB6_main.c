@@ -31,6 +31,8 @@
 //   - The turn error sets how much faster one wheel goes than the other. The average speed stays at Vref.
 //   - Dead reckoning assumes no wheel slip, so the pose error grows the longer we drive.
 //   - Wall following is just two P controllers. A front wall switches to the left turn one.
+//   - Limiting turn (turn_saturation) keeps a big distance error, like the right wall ending,
+//     from spinning the robot. Turning earlier (threshold1) and harder (KPfront) fixed the corners.
 //#############################################################################
 
 // Included Files
@@ -176,7 +178,8 @@ float turn = 0.0; //turn setpoint, + turns left
 float KPturn = 3.0; //turn gain
 float eTurn = 0.0; //turn error
 
-// LLA + SK: Ex 6) values from Python (3 to 8 not used) and the pose sent back
+// LLA + SK: Ex 6) values from Python and the pose sent back. printPY3 = wall following on/off,
+// printPY4-8 = wall following gains (Ex 8)
 float printPY3 = 0;
 float printPY4 = 0;
 float printPY5 = 0;
@@ -206,14 +209,15 @@ float ydot = 0.0;
 float xdot_1 = 0.0; //same, 4 ms ago
 float ydot_1 = 0.0;
 
-// LLA + SK: Ex 8) wall following. Distances are in mm
+// LLA + SK: Ex 8) wall following. Distances are in mm. Started with the manual's values,
+// then tuned KPfront, threshold1 and turn_saturation so it turns the corners cleanly
 float KPright = 0.001; //right wall gain
-float KPfront = 0.0003; //front wall (left turn) gain
+float KPfront = 0.0003; //front wall (left turn) gain. Manual: 0.0002, raised so it turns harder
 float ref_right = 200.0; //distance to keep from the right wall
 float ref_front = 1400.0; //front distance the left turn aims for
-float threshold1 = 350.0; //front wall closer than this, start turning left
+float threshold1 = 350.0; //front wall closer than this, start turning left. Manual: 300, raised so it turns earlier
 float threshold2 = 700.0; //front wall farther than this, go back to right wall following
-float turn_saturation = 0.35; //largest turn allowed while wall following
+float turn_saturation = 0.35; //largest turn allowed while wall following. Started at 0.5, lowered for smoother turns
 
 float vel_right = 0.25; //speed while right wall following (m/s)
 float vfront = 0.25; //speed while turning left (m/s)
