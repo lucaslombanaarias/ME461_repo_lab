@@ -206,12 +206,12 @@ float ydot_1 = 0.0;
 
 // LLA + SK: Ex 8) wall following. Distances are in mm
 float KPright = 0.001; //right wall gain
-float KPfront = 0.0002; //front wall (left turn) gain
+float KPfront = 0.0003; //front wall (left turn) gain
 float ref_right = 200.0; //distance to keep from the right wall
 float ref_front = 1400.0; //front distance the left turn aims for
-float threshold1 = 300.0; //front wall closer than this, start turning left
+float threshold1 = 350.0; //front wall closer than this, start turning left
 float threshold2 = 700.0; //front wall farther than this, go back to right wall following
-float turn_saturation = 0.5; //largest turn allowed while wall following
+float turn_saturation = 0.35; //largest turn allowed while wall following
 
 float vel_right = 0.25; //speed while right wall following (m/s)
 float vfront = 0.25; //speed while turning left (m/s)
