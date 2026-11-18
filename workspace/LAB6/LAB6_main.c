@@ -16,6 +16,8 @@
 //         or SendValue3 = 1 in Python, off with 'x' or SendValue3 = 0. While it runs it
 //         sets Vref and turn every 4 ms, so the keys and Python can't steer. turn is
 //         limited to +-turn_saturation. RecvValue4-8 in Python show the sensor distances.
+//         SendValue4-8 set KPright, KPfront, threshold1, threshold2, turn_saturation and
+//         SendValue1 sets the speed while wall following, so we can tune without rebuilding.
 //
 // LLA + SK: What we learned
 //   - Chaining interrupts (EPWM5 -> ADCA -> SPIB -> SWI) means sensors are fresh before control runs.
@@ -694,6 +696,18 @@ __interrupt void SWI_isr(void) {
         printPY6 = fromPYvalues[5];
         printPY7 = fromPYvalues[6];
         printPY8 = fromPYvalues[7];
+        // LLA + SK: Ex 8) tune wall following from Python without rebuilding.
+        // A value of 0 means "keep what the code has", so empty boxes don't zero a gain
+        if (printPY4 > 0) KPright = printPY4;
+        if (printPY5 > 0) KPfront = printPY5;
+        if (printPY6 > 0) threshold1 = printPY6;
+        if (printPY7 > 0) threshold2 = printPY7;
+        if (printPY8 > 0) turn_saturation = printPY8;
+        // SendValue1 is the wall following speed while SendValue3 = 1
+        if (wallFollowOn == 1 && Vref > 0) {
+            vel_right = Vref;
+            vfront = Vref;
+        }
     }
     // LLA + SK: Ex 6) send the pose to Python every 52 ms. Ex 8) RecvValue4-8 show the wall
     // following values so we can tune it: right distance, front distance (mm), mode, turn, Vref
