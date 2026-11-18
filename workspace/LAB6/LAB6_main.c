@@ -135,8 +135,8 @@ float LeftWheel = 0;
 float RightWheel = 0;
 
 // LLA + SK: Ex 2) rad per meter. Pushed the robot 0.5 m and read 5.70 rad
-float LW_RadperMeter = 5.70*2;
-float RW_RadperMeter = 5.70*2;
+float LW_RadperMeter = 16.86;
+float RW_RadperMeter = 16.86;
 // LLA + SK: Ex 2) wheel distance (m)
 float LW_dist = 0;
 float RW_dist = 0;
@@ -155,9 +155,9 @@ float PosRight_K_1 = 0;
 float VRightK = 0;
 
 // LLA + SK: Ex 4) PI speed control
-float Vref = 0.25;  //target speed (m/s)
+float Vref = 0;  //target speed (m/s)
 float Kp = 3.0;
-float Ki = 5.0; //also tried 15 and 25
+float Ki = 25.0; //also tried 15 and 25
 float eLeftK = 0.0; //left error now
 float eLeftK_1 = 0.0; //left error 4 ms ago
 float ILeftK = 0.0; //left integral now
@@ -580,9 +580,9 @@ void main(void)
             //serial_printf(&SerialA,"St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3); // LLA + SK: Ex 1) CAN sensor status, 0 = good
 			//serial_printf(&SerialA,"JoyX %.2f JoyY %.2f\r\n",yk0,yk1); // LLA + SK: Ex 1) filtered joystick (V)
 
-            //serial_printf(&SerialA,"LW Rad %.2f RW Rad %.2f\r\n",LeftWheel,RightWheel); // LLA + SK: Ex 2) one wheel turn should read 2pi
+            serial_printf(&SerialA,"LW Rad %.2f RW Rad %.2f\r\n",LeftWheel,RightWheel); // LLA + SK: Ex 2) one wheel turn should read 2pi
             //serial_printf(&SerialA,"LW Dist %.2f RW Dist %.2f\r\n",LW_dist,RW_dist); // LLA + SK: Ex 2) wheel distance (m)
-            serial_printf(&SerialA,"vRef %.2f uL %.2f uR %.2f vL %.2f vR %.2f\r\n",Vref, uLeft, uRight, VLeftK, VRightK); // LLA + SK: Ex 4) target speed, motor commands and wheel speeds (m/s)
+            //serial_printf(&SerialA,"vRef %.2f uL %.2f uR %.2f vL %.2f vR %.2f\r\n",Vref, uLeft, uRight, VLeftK, VRightK); // LLA + SK: Ex 4) target speed, motor commands and wheel speeds (m/s)
 
             UARTPrint = 0;
         }
