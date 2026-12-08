@@ -12,7 +12,7 @@ from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import matplotlib.animation as animation
 
-HOST = '192.168.1.53'
+HOST = '192.168.1.60'
 PORT = 10001
 
 class FloatClientApp:
@@ -34,11 +34,8 @@ class FloatClientApp:
 
         # Input Fields
         self.send_entries = []
-        # Ex 8: names for each SendValue. 4-8 are wall following gains, 0 keeps the code's value
-        send_names = ["1 Vref (m/s)", "2 turn", "3 wall follow 1/0", "4 KPright",
-                      "5 KPfront", "6 threshold1", "7 threshold2", "8 turn_sat"]
         for i in range(8):
-            label = ttk.Label(master, text=send_names[i])
+            label = ttk.Label(master, text=f"SendValue{i+1}")
             label.grid(row=i, column=0)
             entry = ttk.Entry(master, width=10)
             entry.insert(0, "0")
@@ -54,11 +51,8 @@ class FloatClientApp:
 
         # Received Values
         self.recv_vars = []
-        # Ex 8: names for each RecvValue sent by the robot
-        recv_names = ["1 x (m)", "2 y (m)", "3 bearing (rad)", "4 right dist (mm)",
-                      "5 front dist (mm)", "6 mode 1=wall 0=turn", "7 turn", "8 Vref (m/s)"]
         for i in range(8):
-            label = ttk.Label(master, text=recv_names[i])
+            label = ttk.Label(master, text=f"RecvValue{i+1}")
             label.grid(row=i, column=3)
             var = tk.StringVar(value="0")
             entry = ttk.Entry(master, textvariable=var, width=10, state='readonly')
@@ -207,22 +201,22 @@ class FloatClientApp:
                 self.send_entries[1].insert(0, f"{value:.12g}")
                 self.send_floats()
                 return "break"
-
+            
             if key == 's':
-                # Speed up by changing SendValue1.
+                # Go backwards / slow down by changing SendValue1.
                 entry_text = self.send_entries[0].get()
                 value = float(entry_text)
-                value = value + 0.1
+                value = value - 0.1
                 self.send_entries[0].delete(0, tk.END)
                 self.send_entries[0].insert(0, f"{value:.12g}")
                 self.send_floats()
                 return "break"
 
             if key == 'd':
-                # Slow down by changing SendValue1.
+                # Speed up by changing SendValue1.
                 entry_text = self.send_entries[0].get()
                 value = float(entry_text)
-                value = value - 0.1
+                value = value + 0.1
                 self.send_entries[0].delete(0, tk.END)
                 self.send_entries[0].insert(0, f"{value:.12g}")
                 self.send_floats()

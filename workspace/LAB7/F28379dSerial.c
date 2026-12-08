@@ -200,10 +200,10 @@ uint16_t init_serialSCIB(serialSCIB_t *s, uint32_t baud)
         
         init_bufferSCIB(&s->TX);
 
-        GPIO_SetupPinMux(15, GPIO_MUX_CPU1, 0);
-        GPIO_SetupPinOptions(15, GPIO_INPUT, GPIO_PULLUP);
-        GPIO_SetupPinMux(14, GPIO_MUX_CPU1, 0);
-        GPIO_SetupPinOptions(14, GPIO_OUTPUT, GPIO_PUSHPULL);
+        GPIO_SetupPinMux(11, GPIO_MUX_CPU1, 0);
+        GPIO_SetupPinOptions(11, GPIO_INPUT, GPIO_PULLUP);
+        GPIO_SetupPinMux(10, GPIO_MUX_CPU1, 0);
+        GPIO_SetupPinOptions(10, GPIO_OUTPUT, GPIO_PUSHPULL);
 
 
     } else {
@@ -259,10 +259,10 @@ uint16_t init_serialSCIB(serialSCIB_t *s, uint32_t baud)
         PieCtrlRegs.PIEIER9.bit.INTx4 = 1;
         IER |= (M_INT9);
         PieCtrlRegs.PIEACK.all = (PIEACK_GROUP9);
-        GPIO_SetupPinMux(15, GPIO_MUX_CPU1, 2);
-        GPIO_SetupPinOptions(15, GPIO_INPUT, GPIO_PULLUP);
-        GPIO_SetupPinMux(14, GPIO_MUX_CPU1, 2);
-        GPIO_SetupPinOptions(14, GPIO_OUTPUT, GPIO_PUSHPULL);
+        GPIO_SetupPinMux(11, GPIO_MUX_CPU1, 6);
+        GPIO_SetupPinOptions(11, GPIO_INPUT, GPIO_PULLUP);
+        GPIO_SetupPinMux(10, GPIO_MUX_CPU1, 6);
+        GPIO_SetupPinOptions(10, GPIO_OUTPUT, GPIO_PUSHPULL);
 
     }
 
@@ -635,10 +635,6 @@ __interrupt void TXDINT_data_sent(void)
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP8;
 }
 
-extern float turn; // LLA + SK: Ex 5) set by the keys below, from LAB6_main.c
-extern float Vref;
-extern int16_t wallFollowOn; // LLA + SK: Ex 8) 'r' turns wall following on, 'x' turns it off
-//This function is called each time a char is received over UARTA.
 //for SerialA
 #ifdef _FLASH
 #pragma CODE_SECTION(RXAINT_recv_ready, ".TI.ramfunc");
@@ -646,6 +642,7 @@ extern int16_t wallFollowOn; // LLA + SK: Ex 8) 'r' turns wall following on, 'x'
 __interrupt void RXAINT_recv_ready(void)
 {
     RXAdata = SciaRegs.SCIRXBUF.all;
+
     /* SCI PE or FE error */
     if (RXAdata & 0xC000) {
         SciaRegs.SCICTL1.bit.SWRESET = 0;
@@ -654,29 +651,13 @@ __interrupt void RXAINT_recv_ready(void)
         SciaRegs.SCIFFRX.bit.RXFIFORESET = 1;
     } else {
         RXAdata = RXAdata & 0x00FF;
+
         numRXA ++;
-        // LLA + SK: Ex 5) steer from Tera Term with the a/f/s/d/w/x keys
-        if (RXAdata == 'a') { // Left
-            turn = turn + 0.05;
-        } else if (RXAdata == 'f') { // Right
-            turn = turn - 0.05;
-        } else if (RXAdata == 's') { // Speed Up
-            Vref = Vref + 0.1;
-        } else if (RXAdata == 'd') { // Slow down
-            Vref = Vref - 0.1;
-        } else if (RXAdata == 'w') { //forward
-            Vref = 0.2;
-            turn = 0.0;
-        } else if (RXAdata == 'r') { // LLA + SK: Ex 8) start wall following
-            wallFollowOn = 1;
-        } else if (RXAdata == 'x') { // stop, also stops wall following
-            wallFollowOn = 0;
-            Vref = 0.0;
-            turn = 0.0;
-        }
     }
+
     SciaRegs.SCIFFRX.bit.RXFFINTCLR = 1;
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP9;
+
 }
 
 //for SerialB

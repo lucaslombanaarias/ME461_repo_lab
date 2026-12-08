@@ -1,7 +1,7 @@
 //#############################################################################
 // FILE:   LAB7_main.c
 //
-// TITLE:  ME 461 Lab 7, Segbot Balancing
+// TITLE:  Lab 7 initials: gcllanksk
 //#############################################################################
 
 // Included Files
@@ -102,6 +102,8 @@ void init_eQEPs(void);
 
 float LeftWheel_meters = 0.0;
 float RightWheel_meters = 0.0;
+float LeftWheel_meters_prev = 0.0; //gcllanksk: previous meters, for x/y kinematics only
+float RightWheel_meters_prev = 0.0;
 
 // gcnk: ex 3
 void setEPWM2A(float controleffort);
@@ -115,8 +117,6 @@ float RightWheel_velocity = 0.0;
 
 // gcnk: ex 4
 float vRef = 0.25;
-// float Ki = 25.0;
-// float Kp = 3.0;
 float integralLeftPrev = 0.0;
 float integralRightPrev = 0.0;
 float errorLeft_prev = 0.0;
@@ -130,12 +130,12 @@ float errorTurn = 0.0;
 float KpTurn = 3;
 
 //gcnk ex 6
-float printPY3 = 0;
-float printPY4 = 0;
-float printPY5 = 0;
-float printPY6 = 0;
-float printPY7 = 0;
-float printPY8 = 0;
+float printPY3 = 0; 
+float printPY4 = 0; 
+float printPY5 = 0; 
+float printPY6 = 0; 
+float printPY7 = 0; 
+float printPY8 = 0;  
 float x = 0; //meters
 float y = 0;  //meters
 float bearing = 0; //radians
@@ -156,7 +156,7 @@ float omega_avg = 0.0;
 //GCNK: ex8
 float Kpright = 0.001;//0.001; // straight gain
 float Kpfront = .0005; // turning gain
-float ref_right = 200.0;
+float ref_right = 200.0; 
 float ref_front = 1400.0;
 float threshold1 = 300.0;
 float threshold2 = 700.0;
@@ -165,7 +165,7 @@ float turn_saturation = 0.4; //0.5;//1.5;
 float distright = 0.0;
 float distfront = 0.0;
 
-// ex2 lab 8
+// ex2 Lab 7
 // Needed global Variables
 float accelx_offset = 0;
 float accely_offset = 0;
@@ -210,7 +210,7 @@ float k3 = -1.1;
 float k4 = -0.1;
 
 //ex4 variables
-float WhlDiff = 0.0;
+float WhlDiff = 0.0; // gcllanksk: this is the difference of how far the wheels have turned, to indicated when the entire robot has turned and to know by how much, which is caused by one wheel turning faster than another. 
 float WhlDiff_prev = 0.0;
 float WhlDiff_vel = 0.0;
 float WhlDiff_vel_prev = 0.0;
@@ -219,17 +219,29 @@ float integralDiff_prev = 0.0;
 float errorDiff = 0.0;
 float errorDiff_prev = 0.0;
 float turnref = 0.0;
+float turnref_1 = 0.0;
+float turnrate = 0.0;
+float turnrate_1 = 0.0;
 float turn_standing = 0.0;
 float Kp = 3.0;
 float Ki = 20.0;
 float Kd = 0.08;
 
+//ex 5 variables
+float ForwardBackwardCommand = 0.0;
+float eSpeed = 0.0;
+float eSpeed_prev = 0.0;
+float Segbot_refSpeed = 0.0;
+float KpSpeed = 0.35;
+float KiSpeed = 1.5;
+float IK_eSpeed = 0.0;
+float IK_eSpeed_prev = 0.0;
 
-extern uint16_t NewPYData;
-extern float fromPYvalues[PYNUM_TOFROM_FLOATS];
-extern PYSendFloats_t DataToPython;
-extern char PYsenddata[PYNUM_TOFROM_FLOATS*4+2];
-extern uint16_t newLinuxCommands;
+extern uint16_t NewPYData; 
+extern float fromPYvalues[PYNUM_TOFROM_FLOATS]; 
+extern PYSendFloats_t DataToPython; 
+extern char PYsenddata[PYNUM_TOFROM_FLOATS*4+2]; 
+extern uint16_t newLinuxCommands; 
 extern float LinuxCommands[CMDNUM_FROM_FLOATS];
 
 void main(void) {
@@ -238,7 +250,7 @@ void main(void) {
     InitSysCtrl();
 
     InitGpio();
-
+	
 	// Blue LED on LaunchPad
     GPIO_SetupPinMux(31, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(31, GPIO_OUTPUT, GPIO_PUSHPULL);
@@ -253,7 +265,7 @@ void main(void) {
     GPIO_SetupPinMux(22, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(22, GPIO_OUTPUT, GPIO_PUSHPULL);
     GpioDataRegs.GPACLEAR.bit.GPIO22 = 1;
-
+	
 	// LED2
     GPIO_SetupPinMux(94, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(94, GPIO_OUTPUT, GPIO_PUSHPULL);
@@ -279,7 +291,7 @@ void main(void) {
     GPIO_SetupPinOptions(130, GPIO_OUTPUT, GPIO_PUSHPULL);
     GpioDataRegs.GPECLEAR.bit.GPIO130 = 1;
 
-	// LED7
+	// LED7	
     GPIO_SetupPinMux(131, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(131, GPIO_OUTPUT, GPIO_PUSHPULL);
     GpioDataRegs.GPECLEAR.bit.GPIO131 = 1;
@@ -299,12 +311,12 @@ void main(void) {
     GPIO_SetupPinOptions(27, GPIO_OUTPUT, GPIO_PUSHPULL);
     GpioDataRegs.GPACLEAR.bit.GPIO27 = 1;
 
-	// LED11
+	// LED11	
     GPIO_SetupPinMux(60, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(60, GPIO_OUTPUT, GPIO_PUSHPULL);
     GpioDataRegs.GPBCLEAR.bit.GPIO60 = 1;
 
-	// LED12
+	// LED12	
     GPIO_SetupPinMux(61, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(61, GPIO_OUTPUT, GPIO_PUSHPULL);
     GpioDataRegs.GPBCLEAR.bit.GPIO61 = 1;
@@ -318,7 +330,7 @@ void main(void) {
     GPIO_SetupPinMux(158, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(158, GPIO_OUTPUT, GPIO_PUSHPULL);
     GpioDataRegs.GPECLEAR.bit.GPIO158 = 1;
-
+	
 	// LED15
     GPIO_SetupPinMux(159, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(159, GPIO_OUTPUT, GPIO_PUSHPULL);
@@ -358,17 +370,17 @@ void main(void) {
     GPIO_SetupPinMux(9, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(9, GPIO_OUTPUT, GPIO_PUSHPULL);
     GpioDataRegs.GPASET.bit.GPIO9 = 1;
-
+	
     //MPU9250  CS  Chip Select
     GPIO_SetupPinMux(66, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(66, GPIO_OUTPUT, GPIO_PUSHPULL);
     GpioDataRegs.GPCSET.bit.GPIO66 = 1;
-
+	
 	//WIZNET  CS  Chip Select
     GPIO_SetupPinMux(125, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(125, GPIO_OUTPUT, GPIO_PUSHPULL);
     GpioDataRegs.GPDSET.bit.GPIO125 = 1;
-
+	
     //PushButton 1
     GPIO_SetupPinMux(4, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(4, GPIO_INPUT, GPIO_PULLUP);
@@ -384,7 +396,7 @@ void main(void) {
     //PushButton 4
     GPIO_SetupPinMux(7, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(7, GPIO_INPUT, GPIO_PULLUP);
-
+	
 	//Joy Stick Pushbutton
     GPIO_SetupPinMux(8, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(8, GPIO_INPUT, GPIO_PULLUP);
@@ -454,27 +466,27 @@ void main(void) {
 
 	init_serialSCIA(&SerialA,115200);
 
-    //GCNK: EPWM2A -- Right motor
+    //GCNK: EPWM2A -- Right motor 
     EPwm2Regs.TBCTL.bit.CLKDIV = 0;
-    EPwm2Regs.TBCTL.bit.FREE_SOFT = 2;
+    EPwm2Regs.TBCTL.bit.FREE_SOFT = 2; 
     EPwm2Regs.TBCTL.bit.CTRMODE = 0; //GCNK: up count mode
     EPwm2Regs.TBCTL.bit.PHSEN = 0; //GCNK: do not load TBCTR from TBPHS. Disable phase loading
     EPwm2Regs.TBCTR = 0;
     EPwm2Regs.TBPRD = 2500; //GCNK: using a 50 us period
-    EPwm2Regs.CMPA.bit.CMPA = 1250; //GCNK: 50% duty cycle
-    EPwm2Regs.AQCTLA.bit.CAU = 1;
-    EPwm2Regs.AQCTLA.bit.ZRO = 2;
+    EPwm2Regs.CMPA.bit.CMPA = 1250; //GCNK: 50% duty cycle 
+    EPwm2Regs.AQCTLA.bit.CAU = 1; 
+    EPwm2Regs.AQCTLA.bit.ZRO = 2; 
     EPwm2Regs.TBPHS.bit.TBPHS = 0;
     GPIO_SetupPinMux(2, GPIO_MUX_CPU1, 1);
 
-    //GCNK: EPWM2B -- Left motor (note that the orientation is flipped from the right motor)
+    //GCNK: EPWM2B -- Left motor (note that the orientation is flipped from the right motor) 
     EPwm2Regs.CMPB.bit.CMPB = 1250; //GCNK: 50% duty cycle
-    EPwm2Regs.AQCTLB.bit.CBU = 1;
-    EPwm2Regs.AQCTLB.bit.ZRO = 2;
+    EPwm2Regs.AQCTLB.bit.CBU = 1; 
+    EPwm2Regs.AQCTLB.bit.ZRO = 2; 
     GPIO_SetupPinMux(3, GPIO_MUX_CPU1, 1);
 
 
-    //GCNK: Adding EPWM5 setup -- ?
+    //GCNK: EPWM5 setup, triggers the ADCA conversions every 1ms
     EALLOW;
     EPwm5Regs.ETSEL.bit.SOCAEN = 0;       // Disable SOC on A group
     EPwm5Regs.TBCTL.bit.CTRMODE = 3;      // freeze counter
@@ -491,11 +503,11 @@ void main(void) {
     EDIS;
     setupSpib();
     init_eQEPs();
-
+	
     //GCNK: Adding ADCA initializations
     EALLOW;
     // write configurations for all ADCs ADCA, ADCB, ADCC, ADCD
-    AdcaRegs.ADCCTL2.bit.PRESCALE = 6;                                 // set ADCCLK divider to /4
+    AdcaRegs.ADCCTL2.bit.PRESCALE = 6;                                 // set ADCCLK divider to /4 
     AdcSetMode(ADC_ADCA, ADC_RESOLUTION_12BIT, ADC_SIGNALMODE_SINGLE); // read calibration settings
     // Set pulse positions to late
     AdcaRegs.ADCCTL1.bit.INTPULSEPOS = 1;
@@ -525,7 +537,7 @@ void main(void) {
 
     // Enable CPU int1 which is connected to CPU-Timer 0, CPU int13
     // which is connected to CPU-Timer 1, and CPU int 14, which is connected
-    // to CPU-Timer 2:  int 12 is for the SWI.
+    // to CPU-Timer 2:  int 12 is for the SWI.  
     IER |= M_INT1;
 	IER |= M_INT6;
     IER |= M_INT8;  // SCIC SCID
@@ -546,15 +558,15 @@ void main(void) {
 
     // Enable the CAN interrupt signal
     CanbRegs.CAN_GLB_INT_EN.bit.GLBINT0_EN = 1;
-
+	
 	init_serialSCIC(&SerialC,115200);
 	init_serialSCID(&SerialD,115200);
     // Enable global Interrupts and higher priority real-time debug events
     EINT;  // Enable Global interrupt INTM
     ERTM;  // Enable Global realtime interrupt DBGM
-
+    
 	SetCANMessagesForIRSensor();
-
+	
     // IDLE loop. Just sit and loop forever (optional):
     while(1)
     {
@@ -568,6 +580,8 @@ void main(void) {
             // serial_printf(&SerialA,"Left (meters) %f Right (meters) %f\n\r", LeftWheel_meters, RightWheel_meters);
             // LeftWheel_velocity
             //serial_printf(&SerialA, "Left (m/s) %f Right (m/s) %f\n\r", LeftWheel_velocity, RightWheel_velocity);
+
+			//gcllanksk: print averaged tilt (rad) and gyro (rad/s), raw wheel angles (rad)
             serial_printf(&SerialA,"tilt %.3f gyro %.3f LW %.3f RW %.3f\r\n",tilt_value,gyro_value,LeftWheel,RightWheel);
             UARTPrint = 0;
         }
@@ -621,12 +635,12 @@ __interrupt void SWI_isr(void) {
 
     LeftWheel = readEncLeft();
     RightWheel = readEncRight();
-
+    
     LeftWheel_meters = readEncLeft()/17.6;
-    RightWheel_meters = readEncRight()/17.6;
-
-    float delta_left = LeftWheel_meters - LeftWheel_prev;
-    float delta_right = RightWheel_meters - RightWheel_prev;
+    RightWheel_meters = readEncRight()/17.6; 
+    
+    float delta_left = LeftWheel_meters - LeftWheel_prev; 
+    float delta_right = RightWheel_meters - RightWheel_prev; 
 
     LeftWheel_velocity = delta_left / (.004); //gcnk: delta_x / 4ms
     RightWheel_velocity = delta_right / (.004); //gcnk: delta_x / 4ms
@@ -638,10 +652,10 @@ __interrupt void SWI_isr(void) {
 
     //ANGULAR DISP
     LeftWheel_angle = LeftWheel_meters / rWheel; //s = r*theta
-    RightWheel_angle = RightWheel_meters/ rWheel;
+    RightWheel_angle = RightWheel_meters/ rWheel; 
     //ANGULAR SPEED
-    LeftWheel_omega = LeftWheel_velocity / rWheel; //v = r*w
-    RightWheel_omega = RightWheel_velocity / rWheel;
+    LeftWheel_omega = LeftWheel_velocity / rWheel; //v = r*w 
+    RightWheel_omega = RightWheel_velocity / rWheel; 
 
     //ANGULAR orientation
     bearing = (rWheel/width)*(LeftWheel_angle - RightWheel_angle); //radians
@@ -656,7 +670,7 @@ __interrupt void SWI_isr(void) {
 
     //integrated XY pos
     x += .5*.004*(xVel+xVel_prev);
-    y += .5*.004*(yVel+yVel_prev);
+    y += .5*.004*(yVel+yVel_prev); 
 
     yVel_prev = yVel;
     xVel_prev = xVel;
@@ -668,9 +682,9 @@ __interrupt void SWI_isr(void) {
 
     float errorLeft = vRef - LeftWheel_velocity - KpTurn*errorTurn;
     float errorRight = vRef - RightWheel_velocity + KpTurn*errorTurn;
+    
 
-
-    integralLeft = integralLeftPrev + 0.004*(errorLeft+errorLeft_prev)/2;
+    integralLeft = integralLeftPrev + 0.004*(errorLeft+errorLeft_prev)/2; 
     integralRight = integralRightPrev + 0.004*(errorRight+errorRight_prev)/2;
     //gcnk: integral windup check
     if (fabs(uLeft) > 10) {
@@ -699,13 +713,13 @@ __interrupt void SWI_isr(void) {
     }
 
     //GCNK: Wall following
-    if (rightwallfollow == 1) { //wall following aka straight
+    if (rightwallfollow == 1) { //wall following aka straight 
         turnRef = Kpright*(ref_right-distright);
         vRef = 0.3; //.25;
         if (distfront < threshold1) {
             rightwallfollow = 0;
         }
-    } else { //turning
+    } else { //turning 
         turnRef = Kpfront*(ref_front-distfront);
         vRef = .3; //.08;
         if (distfront > threshold2) {
@@ -721,11 +735,11 @@ if (turnRef < -turn_saturation) {
     //--------------------------------------------
 
     setEPWM2A(uRight); //a == Right motor
-    setEPWM2B(uLeft); //b = left motor
+    setEPWM2B(uLeft); //b = left motor 
     LeftWheel_prev = LeftWheel_meters;
     RightWheel_prev = RightWheel_meters;
     numSWIcalls++;
-
+    
     DINT;
 }
 */
@@ -738,59 +752,173 @@ __interrupt void SWI_isr(void) {
     EINT; // Clear INTM to enable interrupts
 
 
+    //gcllanksk: Ex 5) get Segbot_refSpeed and turnrate from Python (fromPYvalues)
+    if (NewPYData == 1) {
+        NewPYData = 0;
+        Segbot_refSpeed = fromPYvalues[0];
+        turnrate = fromPYvalues[1];
+        printPY3 = fromPYvalues[2];
+        printPY4 = fromPYvalues[3];
+        printPY5 = fromPYvalues[4];
+        printPY6 = fromPYvalues[5];
+        printPY7 = fromPYvalues[6];
+        printPY8 = fromPYvalues[7];
+    }
+    if ((numSWIcalls % 13) == 0) { // 4*13 = 52ms
+        DataToPython.floatData[0] = x;
+        DataToPython.floatData[1] = y;
+        DataToPython.floatData[2] = bearing;
+        DataToPython.floatData[3] = 2.0 * ((float)numSWIcalls) * .001; // Next 5 are up to you.
+        DataToPython.floatData[4] = 3.0 * ((float)numSWIcalls) * .001; // Here I am just sending
+        DataToPython.floatData[5] = (float)numSWIcalls;
+        // something to check
+        DataToPython.floatData[6] = (float)numSWIcalls * 4.0;
+        DataToPython.floatData[7] = (float)numSWIcalls * 5.0;
+        PYsenddata[0] = '*'; // header for PYdata
+        PYsenddata[1] = '$';
+        for (int i = 0; i < PYNUM_TOFROM_FLOATS * 4; i++) {
+            if (i % 2 == 0) {
+                PYsenddata[i + 2] = DataToPython.rawData[i / 2] & 0xFF;
+            } else {
+                PYsenddata[i + 2] = (DataToPython.rawData[i / 2] >> 8) & 0xFF;
+            }
+        }
+        serial_sendSCID(&SerialD, PYsenddata, 4 * PYNUM_TOFROM_FLOATS + 2);
+    }
+
+    LeftWheel = readEncLeft();
+    RightWheel = readEncRight();
+    
+    LeftWheel_meters = readEncLeft()/17.6;
+    RightWheel_meters = readEncRight()/17.6; 
+    
+    float delta_left = LeftWheel_meters - LeftWheel_meters_prev; 
+    float delta_right = RightWheel_meters - RightWheel_meters_prev; 
+
+    LeftWheel_velocity = delta_left / (.004); //gcnk: delta_x / 4ms
+    RightWheel_velocity = delta_right / (.004); //gcnk: delta_x / 4ms
+
+
+    //gcnk angular turnrate calc
+
+
+
+    //ANGULAR DISP
+    LeftWheel_angle = LeftWheel_meters / rWheel; //s = r*theta
+    RightWheel_angle = RightWheel_meters/ rWheel; 
+    //ANGULAR SPEED
+    LeftWheel_omega = LeftWheel_velocity / rWheel; //v = r*w 
+    RightWheel_omega = RightWheel_velocity / rWheel; 
+
+    //ANGULAR orientation
+    bearing = (rWheel/width)*(LeftWheel_angle - RightWheel_angle); //radians
+
+    //averages
+    angle_avg = 0.5 * (LeftWheel_angle + RightWheel_angle);
+    omega_avg = 0.5 * (LeftWheel_omega + RightWheel_omega);
+
+    //LINEAR VELs
+    xVel = rWheel*omega_avg*cos(bearing);
+    yVel = rWheel*omega_avg*sin(bearing);
+
+    //integrated XY pos
+    x += .5*.004*(xVel+xVel_prev);
+    y += .5*.004*(yVel+yVel_prev); 
+
+    yVel_prev = yVel;
+    xVel_prev = xVel;
+
+
     //ex4
-    //step 1
+    //gcllanksk: Ex 4) Step 1: wheel angle difference, right minus left
     WhlDiff = RightWheel - LeftWheel;
 
-    //step 2
+    //gcllanksk: Ex 4) Step 2: filtered WhlDiff velocity, 250s/(s+250) at 4ms
     WhlDiff_vel = 0.333*WhlDiff_vel_prev + 166.667*(WhlDiff-WhlDiff_prev);
 
-    //step 4
+    //gcllanksk: Ex 4) Step 14: integrate turnrate to get turnref
+    turnref = turnref_1 + 0.004*(turnrate + turnrate_1)/2.0;
+
+    //gcllanksk: Ex 4) Step 4: turn error
     errorDiff = turnref - WhlDiff;
 
-    //step 5
+    //gcllanksk: Ex 4) Step 5: integrate turn error, trapezoidal rule
     integralDiff = integralDiff_prev + 0.004*(errorDiff + errorDiff_prev)/2.0;
 
-    //step 6
+    //gcllanksk: Ex 4) Step 6: PID turn command
     turn_standing = Kp*errorDiff + Ki*integralDiff - Kd*WhlDiff_vel;
 
-    //step 7
-    if (fabs(turn_standing) > 10) integralDiff = 0.95*integralDiff_prev;
-
-    //step 8
+    //gcllanksk: Ex 4) Step 7: anti-windup, hold integral when turn is over 4
+    if (fabs(turn_standing) > 4) integralDiff = integralDiff_prev;
+    
+    //gcllanksk: Ex 4) Step 8: saturate at +/-4 so turn doesn't overpower balance
     if (turn_standing > 4) turn_standing = 4;
     if (turn_standing < -4) turn_standing = -4;
 
-    //step 9
+    //gcllanksk: Ex 4) Step 9: save previous values
     errorDiff_prev = errorDiff;
     WhlDiff_prev = WhlDiff;
+    WhlDiff_vel_prev = WhlDiff_vel;
     integralDiff_prev = integralDiff;
+    turnref_1 = turnref;
+    turnrate_1 = turnrate;
 
     // Insert SWI ISR Code here.......
     //ex3
-    //step 1
+    //gcllanksk: Ex 3) Step 1: filtered wheel velocities (rad/s), 125s/(s+125) at 4ms
     LeftWheel_velocity = 0.6*LeftWheel_velocity_prev + 100.0*(LeftWheel-LeftWheel_prev);
     RightWheel_velocity = 0.6*RightWheel_velocity_prev + 100.0*(RightWheel-RightWheel_prev);
-
-    //step 2
+    
+    //gcllanksk: Ex 3) Step 2: filtered gyro rate derivative, 125s/(s+125) at 4ms
     gyrorate_dot = 0.6*gyrorate_dot_prev + 100.0*(gyro_value-gyro_value_prev);
+	//gcllanksk: here, we worked on created values to balance the segbot in a standing pose. this was not super steady and we had to adjust our gains to achieve a relatively still robot. 
+	
 
-    //step 3
+    //gcllanksk: Ex 3) Step 3: ubal, 4-state full-state feedback for balance
     ubal = -k1*tilt_value - k2*gyro_value - k3*(LeftWheel_velocity+RightWheel_velocity)/2.0 - k4*gyrorate_dot;
 
-    //step 4 ex 3
-    //step 10 ex 4 adds turn_standing
-    uRight = ubal/2.0 + turn_standing;
-    uLeft = ubal/2.0 - turn_standing;
+    //gcllanksk: Ex 3) Step 4: split ubal evenly between both wheels
+    //gcllanksk: Ex 4) Step 10: add turn_standing to right, subtract from left
+    // uRight = ubal/2.0 + turn_standing;
+    // uLeft = ubal/2.0 - turn_standing;
 
-    //step 5
+
+
+    //gcllanksk: Ex 5) Step 1: speed error, reference minus average wheel velocity
+    eSpeed = (Segbot_refSpeed - (LeftWheel_velocity + RightWheel_velocity)/2.0);
+
+    //gcllanksk: Ex 5) integrate speed error, trapezoidal rule at 4ms
+    IK_eSpeed = IK_eSpeed_prev + 0.004*(eSpeed + eSpeed_prev)/2.0;
+
+    //gcllanksk: Ex 5) Step 2: PI speed control
+    ForwardBackwardCommand = KpSpeed*eSpeed + KiSpeed*IK_eSpeed;
+
+    //gcllanksk: Ex 5) Step 3: anti-windup, hold integral when command is over 3
+    if (fabs(ForwardBackwardCommand) > 3) IK_eSpeed = IK_eSpeed_prev;
+
+    //gcllanksk: Ex 5) Step 4: saturate command at +/-4
+    if (ForwardBackwardCommand > 4) ForwardBackwardCommand = 4;
+    if (ForwardBackwardCommand < -4) ForwardBackwardCommand = -4;
+
+
+    //gcllanksk: Ex 5) save previous values
+    IK_eSpeed_prev = IK_eSpeed;
+    eSpeed_prev = eSpeed;
+
+    //gcllanksk: Ex 5) subtract ForwardBackwardCommand from both wheels to drive forward/backward
+    uRight = ubal/2.0 + turn_standing - ForwardBackwardCommand;
+    uLeft = ubal/2.0 - turn_standing - ForwardBackwardCommand;
+
+    //gcllanksk: Ex 3) Step 5: send commands to the motors
     setEPWM2A(uRight);
     setEPWM2B(uLeft);
 
-    //step 6
-
+    //gcllanksk: Ex 3) Step 6: save previous values
+    
     LeftWheel_prev = LeftWheel;
     RightWheel_prev = RightWheel;
+    LeftWheel_meters_prev = LeftWheel_meters;
+    RightWheel_meters_prev = RightWheel_meters;
     LeftWheel_velocity_prev = LeftWheel_velocity;
     RightWheel_velocity_prev = RightWheel_velocity;
     gyro_value_prev = gyro_value;
@@ -816,8 +944,8 @@ __interrupt void cpu_timer0_isr(void)
             LEDdisplaynum = 0;
         }
     }
-
-
+	
+	
     //Clear GPIO9 Low to act as a Slave Select. Right now, just to scope. Later to select DAN28027 chip
     //GpioDataRegs.GPACLEAR.bit.GPIO9 = 1;
     //    SpibRegs.SPIFFRX.bit.RXFFIL = 2; // Issue the SPIB_RX_INT when two values are in the RX FIFO
@@ -827,7 +955,7 @@ __interrupt void cpu_timer0_isr(void)
     //    SpibRegs.SPITXBUF = 0xDA;
     //    SpibRegs.SPITXBUF = 500; // PWM value
     //    SpibRegs.SPITXBUF = 2200; // PWM Value
-
+    
 
 
     //if ((numTimer0calls%50) == 0) {
@@ -843,7 +971,7 @@ __interrupt void cpu_timer0_isr(void)
 // cpu_timer1_isr - CPU Timer1 ISR
 __interrupt void cpu_timer1_isr(void)
 {
-
+		
     numTimer1calls++;
 }
 
@@ -854,7 +982,7 @@ __interrupt void cpu_timer2_isr(void)
     //GpioDataRegs.GPATOGGLE.bit.GPIO31 = 1;
 
     numTimer2calls++;
-
+	
 	if ((numTimer2calls % 10) == 0) {
 //		UARTPrint = 1;
 	}
@@ -1095,6 +1223,7 @@ void setupSpib(void) //Call this function in main() somewhere after the DINT; li
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP6;
 }
 
+//gcllanksk ex 2: kalman filter, which works by combining two sensors to get increased accuracy. this is because the gyro is fast but drifts, while accelerometer doesn't drift but it is slow
 int16_t spivalue1 = 0;
 int16_t spivalue2 = 0;
 int16_t spivalue3 = 0;
@@ -1130,7 +1259,7 @@ __interrupt void SPIB_isr(void) {
 
     // In Lab7, Cut and Paste the Lab 7 code right here
 
-    //EX 2 lab 8
+    //EX 2 Lab 7
     // Code to be copied into SPIB_isr interrupt function after the IMU measurements have been collected.
     if (calibration_state == 0) {
         calibration_count++;
@@ -1160,12 +1289,12 @@ __interrupt void SPIB_isr(void) {
     } else if (calibration_state == 2) {
         accelx -= (accelx_offset);
         accely -= (accely_offset);
-        accelz -= (accelz_offset - accelzBalancePoint);
+        accelz -= (accelz_offset - accelzBalancePoint); //gcllanksk: accelzBalancePoint tuned so tilt reads zero at the balance point
         gyrox -= gyrox_offset;
         gyroy -= gyroy_offset;
         gyroz -= gyroz_offset;
         /*--------------Kalman Filtering code start---------------------------------------------------
-        ------------------*/
+        ------------------*/ //gcllanksk: kalman filter code itself , first predict with gyro but this has drift 
         float tiltrate = (gyrox * PI) / 180.0; // rad/s
         float pred_tilt, z, y, S;
         // Prediction Step
@@ -1317,21 +1446,21 @@ return (raw*(2.0*PI/12000.0)); // GCNK: Count per revolution to count per radian
 //gcnk: grabbed from lab 3
 void setEPWM2A(float controleffort) { // right
 	//GCNK: Saturation checks
-    if (controleffort > 4.0) {
-        controleffort = 4.0;
+    if (controleffort > 10.0) {
+        controleffort = 10.0;
     }
-    if (controleffort < -4.0) {
-        controleffort = -4.0;
+    if (controleffort < -10.0) {
+        controleffort = -10.0;
     }
     EPwm2Regs.CMPA.bit.CMPA = EPwm2Regs.TBPRD/2.0 + (EPwm2Regs.TBPRD/2.0)*controleffort/10.0;
 }
 void setEPWM2B(float controleffort){ //left
 	//GCNK: Saturation checks
-    if (controleffort > 4.0) {
-        controleffort = 4.0;
+    if (controleffort > 10.0) {
+        controleffort = 10.0;
     }
-    if (controleffort < -4.0) {
-        controleffort = -4.0;
+    if (controleffort < -10.0) {
+        controleffort = -10.0;
     }
     EPwm2Regs.CMPB.bit.CMPB  = EPwm2Regs.TBPRD/2.0 + ( EPwm2Regs.TBPRD/2.0)*controleffort/-10.0;
 }
