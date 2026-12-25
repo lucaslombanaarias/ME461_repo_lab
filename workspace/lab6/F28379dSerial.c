@@ -635,7 +635,7 @@ __interrupt void TXDINT_data_sent(void)
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP8;
 }
 
-extern float turn; // LLA + SK: Ex 5) set by the keys below, from LAB6_main.c
+extern float turn; // LLA + SK: Ex 5) set by the keys below, from lab6_main.c
 extern float Vref;
 extern int16_t wallFollowOn; // LLA + SK: Ex 8) 'r' turns wall following on, 'x' turns it off
 //This function is called each time a char is received over UARTA.

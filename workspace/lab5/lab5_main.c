@@ -1,5 +1,5 @@
 //#############################################################################
-// FILE:   LAB5_main.c
+// FILE:   lab5_main.c
 //
 // TITLE:  ME 461 Lab 5, SPI Serial Port and the MPU-9250 IMU
 //

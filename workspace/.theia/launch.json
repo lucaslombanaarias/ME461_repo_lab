@@ -2,12 +2,12 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "lab 2",
+            "name": "lab2",
             "type": "ccs-debug",
             "request": "launch",
             "projectInfo": {
-                "name": "lab 2",
-                "resourceId": "/lab 2"
+                "name": "lab2",
+                "resourceId": "/lab2"
             }
         },
         {
@@ -29,39 +29,39 @@
             }
         },
         {
-            "name": "Lab3",
+            "name": "lab3",
             "type": "ccs-debug",
             "request": "launch",
             "projectInfo": {
-                "name": "Lab3",
-                "resourceId": "/Lab3"
+                "name": "lab3",
+                "resourceId": "/lab3"
             }
         },
         {
-            "name": "LAB4",
+            "name": "lab4",
             "type": "ccs-debug",
             "request": "launch",
             "projectInfo": {
-                "name": "LAB4",
-                "resourceId": "/LAB4"
+                "name": "lab4",
+                "resourceId": "/lab4"
             }
         },
         {
-            "name": "LAB5",
+            "name": "lab5",
             "type": "ccs-debug",
             "request": "launch",
             "projectInfo": {
-                "name": "LAB5",
-                "resourceId": "/LAB5"
+                "name": "lab5",
+                "resourceId": "/lab5"
             }
         },
         {
-            "name": "LAB6",
+            "name": "lab6",
             "type": "ccs-debug",
             "request": "launch",
             "projectInfo": {
-                "name": "LAB6",
-                "resourceId": "/LAB6"
+                "name": "lab6",
+                "resourceId": "/lab6"
             }
         }
     ]

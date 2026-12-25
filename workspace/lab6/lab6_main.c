@@ -1,5 +1,5 @@
 //#############################################################################
-// FILE:   LAB6_main.c
+// FILE:   lab6_main.c
 //
 // TITLE:  ME 461 Lab 6, DC Motor Speed Control and Steering a Robot Car
 //

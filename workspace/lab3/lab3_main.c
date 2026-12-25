@@ -1,5 +1,5 @@
 //#############################################################################
-// FILE:   Lab3_main.c
+// FILE:   lab3_main.c
 //
 // TITLE:  ME461 Lab 3: Pulse-Width Modulation  SK + LLA
 //   Exercise 1: EPWM12A dims and brightens LED1 (ramp code commented out in CPU Timer 2)
