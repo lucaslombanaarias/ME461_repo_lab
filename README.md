@@ -64,6 +64,10 @@ This lab is a three-wheeled robot car. Sensors on the motors report how far each
 
 The Segbot is a two-wheeled robot that stands upright like a Segway and falls over unless its wheels keep correcting. To balance, it has to know how far it is tilted. The motion sensor from Lab 5 gives two measurements of tilt. One reacts slowly and the other drifts over time, so a Kalman filter combines them into a single estimate. A balance controller uses that estimate to drive the wheels and keep the robot upright. We then added steering and driving forward and backward from a laptop.
 
+<a href="https://www.youtube.com/watch?v=Vw0cQwGXFv0"><img src="workspace/lab7/media/segbot_preview.webp" alt="Sped-up preview: the Segbot balancing, turning and driving around the arena floor" width="300"></a>
+
+**[Watch the Segbot on YouTube](https://www.youtube.com/watch?v=Vw0cQwGXFv0)**
+
 **Topics:** sampling every sensor in order each millisecond, checking signal polarity, Kalman filter sensor fusion, full state feedback balance control, PID turn control, PI speed control, tuning gains by hand.
 
 ## Opening the code
